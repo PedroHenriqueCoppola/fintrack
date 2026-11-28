@@ -30,8 +30,10 @@ Estes termos têm o mesmo significado em todo o sistema, nos prompts e no códig
 | Categoria | Classifica transações (Roupas, Viagens, Outros) e concentra o valor do mês e o uso do planejado. Não tem ligação com banco: o dinheiro de uma categoria é só uma conta do sistema, não um valor guardado num lugar. |
 | Natureza da categoria | **Gasto** conta como despesa e só recebe transações do tipo Despesa. **Reserva** (investimentos, guardar para o futuro, reserva de emergência) é dinheiro separado para o futuro: só recebe transações do tipo Reserva e aparece separada das despesas nos totais. |
 | Reserva (transação) | Terceiro tipo de transação, ao lado de Receita e Despesa. É dinheiro que o usuário **guarda**: já é dele, então não é receita; e não foi gasto, então não é despesa. Usa uma categoria de natureza Reserva, não aceita cartão de crédito e é a base do acompanhamento das Metas. Tem duas ações: **Guardar** (padrão) e **Resgatar**. Não entra em Receitas nem em Despesas; entra em "Reservado" (guardado menos resgatado) e **não** desconta do Saldo do período: o dinheiro guardado continua sendo do usuário. |
-| Valor do mês | Quanto o usuário planeja para a categoria no mês, definido no planejamento. Em categoria de Reserva é quanto ele vai guardar no mês. |
-| Uso do planejado | Quanto da categoria de Gasto já foi gasto no mês, em valor e em % do valor do mês. Passou de 100% é estouro. |
+| Valor do mês | Quanto o usuário planeja para a categoria no mês, definido no planejamento, **a partir da renda do mês**. Em categoria de Reserva é quanto ele vai guardar no mês. |
+| Sobra do mês anterior | Valor que o usuário traz de meses anteriores para uma categoria de Gasto, digitado no planejamento (ou preenchido pelo botão que traz o "Resta" do mês anterior). Zero ou maior. Não é receita, não é transação e não entra no Total planejado nem na Sobra a alocar: é dinheiro já recebido antes, que continua disponível para a categoria. (Módulo 12.) |
+| Disponível | Valor do mês + Sobra do mês anterior da categoria de Gasto. Calculado, nunca guardado. É a base do uso do planejado, do "Resta" e do estouro. |
+| Uso do planejado | Quanto da categoria de Gasto já foi gasto no mês, em valor e em % do **disponível** (valor do mês + sobra do mês anterior). Passou de 100% é estouro. |
 | Cartão e fatura | Cartão de crédito de um banco, com dia de fechamento. A fatura reúne as compras no crédito de um ciclo. Ela é calculada a partir das transações (não é guardada); só o pagamento é registrado. Situação: Aberta, Fechada (passou o fechamento) ou Paga. |
 | Fechamento do patrimônio | Foto mensal do total guardado em cada banco, digitado pelo usuário. O patrimônio é a soma dos bancos. |
 | Meta | Objetivo de valor (e prazo opcional) ligado a **uma categoria de Reserva**. O progresso não é digitado: é o que foi guardado menos o que foi resgatado nessa categoria **desde que a meta começou**. A primeira meta de uma categoria conta todo o histórico dela; uma meta criada depois, em categoria que já teve outra meta, começa do zero e conta só as reservas com data igual ou posterior ao dia em que foi criada. |
@@ -39,36 +41,47 @@ Estes termos têm o mesmo significado em todo o sistema, nos prompts e no códig
 
 ## Regras de negócio
 
-O coração do sistema é um orçamento por categorias com acúmulo: o que sobra de um mês continua disponível no seguinte. Estas regras estão confirmadas pelo autor.
+O coração do sistema é um orçamento mensal por categorias com **acúmulo manual**: o que sobra de uma categoria num mês pode ser trazido para o seguinte pelo campo "Sobra do mês anterior" do planejamento. O sistema não carrega saldo sozinho. Estas regras estão confirmadas pelo autor.
 
 1. **Valor sempre positivo.** Toda transação guarda o valor positivo; o tipo (Receita, Despesa ou Reserva) define o sinal. Isso corrige a inconsistência do protótipo.
-2. **Uso do planejado da categoria.** Cada categoria de Gasto tem, em cada mês, o valor do mês (planejado), o gasto (despesas Pagas do mês) e o que resta (valor do mês − gasto). Exemplo: Mercado com R$ 800 planejados e R$ 612,40 gastos mostra 77% usado e R$ 187,60 de resto. Não há acúmulo no sistema: a sobra de um mês não vira saldo do seguinte, porque o dinheiro que sobra fica guardado no banco e fora do sistema.
+2. **Uso do planejado da categoria.** Cada categoria de Gasto tem, em cada mês, o valor do mês (planejado), a sobra do mês anterior (opcional, padrão 0), o disponível (valor do mês + sobra), o gasto (despesas Pagas do mês) e o que resta (disponível − gasto). Exemplo: Mercado com R$ 800 planejados, sem sobra, e R$ 612,40 gastos mostra 77% usado e R$ 187,60 de resto. O acúmulo é manual (módulo 12): o sistema não transforma o "Resta" de um mês em saldo do seguinte sozinho; o usuário digita a sobra, ou usa o botão que traz o "Resta" positivo do mês anterior e ajusta o valor se quiser (por exemplo, quando o dinheiro rendeu no banco).
 3. **Gasto desconta na data da transação**, seja Pix, débito ou crédito, da categoria da transação.
-4. **Estouro de categoria.** Gastar mais que o valor do mês deixa a categoria acima de 100%, com alerta. Não existe remanejamento no sistema: quando o autor cobre um estouro tirando dinheiro de outra caixinha, isso acontece no banco e não é registrado aqui.
+4. **Estouro de categoria.** Gastar mais que o disponível (valor do mês + sobra) deixa a categoria acima de 100%, com alerta. Estouro não vira sobra negativa no mês seguinte. Não existe remanejamento no sistema: quando o autor cobre um estouro tirando dinheiro de outra caixinha, isso acontece no banco e não é registrado aqui.
 5. **Mês de uma despesa.** Só despesas Pagas contam no gasto. Despesa Pendente não conta até virar Paga.
-6. **Categorias de Reserva** entram no planejamento com o valor que o autor vai guardar no mês, para a renda esperada fechar com as despesas e as reservas. Não têm gastos nem barra de uso. O que foi guardado é lançado como transação do tipo Reserva e aparece como "Guardado" na área de Reserva do Planejamento; o acompanhamento por objetivo fica em Metas (módulo 9).
+6. **Categorias de Reserva** entram no planejamento com o valor que o autor vai guardar no mês, para a renda esperada fechar com as despesas e as reservas. Não têm gastos, barra de uso nem sobra do mês anterior. O que foi guardado é lançado como transação do tipo Reserva e aparece como "Guardado" na área de Reserva do Planejamento; o acompanhamento por objetivo fica em Metas (módulo 9).
 7. **Crédito e fatura.** A compra no crédito é uma despesa comum, descontada da categoria na data da compra. Ela entra na fatura do cartão conforme o dia de fechamento: a compra feita no dia do fechamento ou depois dele cai na fatura seguinte. Marcar a fatura como paga só registra a data do pagamento: não cria despesa nova (a despesa já foi contada na compra) e não altera as transações.
 8. **Parcelamento.** Lançado uma vez (valor total, número de parcelas, data da primeira). O sistema gera uma transação por mês, Pendente até ser paga; ao ser paga, cada uma desconta da categoria. Na fatura, a parcela Pendente aparece como "Previsto" e, depois de paga, como "Lançado". O parcelamento pode ser criado no formulário da transação ou em Planejamento: é o mesmo cadastro.
 9. **Planejamento.** Define o valor do mês de cada categoria mais os gastos fixos e parcelados. Não altera transações já lançadas; ao ser confirmado, gera as transações Pendentes dos fixos e das parcelas do mês. Nasce como cópia do mês anterior. Renda variável não entra aqui: é lançada como receita comum.
-10. **Gastos fixos.** Cada fixo tem um valor padrão, mês de início e, opcionalmente, mês de fim; cancelar um fixo é definir o mês de fim. Ao confirmar o planejamento do mês, o sistema gera uma transação Pendente para cada fixo ativo, e o usuário marca como Paga com um clique, podendo ajustar o valor só daquele mês ou daqui em diante (altera o valor padrão). Os fixos contam dentro do valor do mês da categoria, não somados a ele. Um fixo ou parcela cujo valor mensal passa de uma porcentagem configurável do planejado (30% no protótipo) recebe a marca "Alto impacto".
+10. **Gastos fixos.** Cada fixo tem um valor padrão, mês de início e, opcionalmente, mês de fim; cancelar um fixo é definir o mês de fim. Ao confirmar o planejamento do mês, o sistema gera uma transação Pendente para cada fixo ativo, e o usuário marca como Paga com um clique, podendo ajustar o valor só daquele mês ou daqui em diante (altera o valor padrão). Os fixos contam dentro do valor do mês da categoria, não somados a ele. Um fixo ou parcela cujo valor mensal passa de uma porcentagem configurável do planejado (30% no protótipo) recebe a marca "Alto impacto". Essa porcentagem é sempre sobre o valor do mês, sem a sobra do mês anterior.
 11. **Metas.** O progresso de uma meta é sempre calculado: guardado (Reserva, ação Guardar, Paga) menos resgatado (ação Resgatar, Paga) na categoria de Reserva ligada à meta, **a partir da data de início da meta** (sem data de início na primeira meta da categoria, que conta todo o histórico; a data de criação nas seguintes), nunca abaixo de zero. Nada é digitado na meta. Há no máximo uma meta **em curso** por categoria (não arquivada e não congelada). Arquivar uma meta **congela** o valor do dia. Criar uma meta nova numa categoria cuja meta em curso está concluída **congela a concluída no valor de hoje**, que continua Concluída (não é arquivada) e deixa de mudar. Resgate nunca pode deixar o saldo da categoria negativo, em nenhuma data.
 12. **Patrimônio.** O total é a soma dos bancos, e o valor de cada banco é digitado no fechamento, porque o valor oficial é o que está no banco (o dinheiro rende, com impostos, e o sistema não tenta calcular isso). No fechamento do mês o sistema lista os bancos ativos, cada um com o campo de saldo já preenchido com o valor do fechamento anterior; o usuário ajusta o que mudou. O total é a soma dos campos e o fechamento salva o mês, o saldo de cada banco e as observações. O patrimônio não depende de categorias nem de transações.
 
 ### Regras de cálculo
 
 - **Mês da despesa:** conta no mês da data de competência; se estiver vazia, no mês da data da transação. A fatura sempre usa a data da compra.
-- **Cálculo derivado:** o gasto e o que resta de cada categoria são sempre calculados a partir das transações, nunca guardados. Alterar uma transação atualiza o mês dela e nada mais.
-- **Ritmo diário:** fora do escopo por enquanto. O Dashboard mostra o gasto, o planejado e a % usada de cada categoria, mais o total.
-- **Categoria sem planejamento:** só classifica e mostra o gasto do mês; não tem valor do mês nem barra de uso.
+- **Cálculo derivado:** o gasto, o disponível e o que resta de cada categoria são sempre calculados (o gasto a partir das transações), nunca guardados. Só o valor do mês e a sobra do mês anterior são digitados e guardados. Alterar uma transação atualiza o mês dela e nada mais: o "Resta" de um mês muda, mas a sobra já digitada no mês seguinte não muda sozinha.
+- **Ritmo diário:** fora do escopo por enquanto. O Dashboard mostra o gasto, o disponível e a % usada de cada categoria, mais o total.
+- **Categoria sem planejamento:** valor do mês e sobra iguais a zero; só classifica e mostra o gasto do mês, sem barra de uso.
+- **Sobra fora da renda:** a sobra do mês anterior nunca entra em Receitas, no Saldo do período, nos gráficos de receita, no Total planejado, na Sobra a alocar, na rosca da visão final, no % do orçamento comprometido nem no "Alto impacto". Ela só aumenta o disponível da categoria.
 
 ### Exemplo dos itens 2 e 4
 
 Em novembro, Transporte tem R$ 400 de valor do mês e gastou R$ 468 (despesas Pagas).
 
-| Categoria | Valor do mês | Gasto | Usado | Resta |
-| --- | --- | --- | --- | --- |
-| Mercado | 800 | 612,40 | 77% | 187,60 |
-| Transporte | 400 | 468 | 117% (estouro) | −68 |
+| Categoria | Valor do mês | Sobra do mês anterior | Disponível | Gasto | Usado | Resta |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mercado | 800 | 0 | 800 | 612,40 | 77% | 187,60 |
+| Transporte | 400 | 0 | 400 | 468 | 117% (estouro) | −68 |
+
+### Exemplo da sobra do mês anterior (módulo 12)
+
+Em dezembro, a renda esperada é R$ 1.000, dividida entre as categorias. Alimentação recebe R$ 200 de valor do mês e o usuário traz R$ 57 que sobraram em novembro. Gastou R$ 230.
+
+| Categoria | Valor do mês | Sobra do mês anterior | Disponível | Gasto | Usado | Resta |
+| --- | --- | --- | --- | --- | --- | --- |
+| Alimentação | 200 | 57 | 257 | 230 | 89% | 27 |
+
+No painel do mês, o Total planejado continua sendo a soma dos valores do mês (R$ 1.000, não R$ 1.057), a Sobra a alocar continua sendo renda − Total planejado, e as sobras aparecem numa linha separada ("Sobras trazidas: R$ 57"). Em janeiro, o botão traz os R$ 27 de resto como sugestão; se Alimentação tivesse estourado, o botão não traria nada (não há sobra negativa).
 
 ## Páginas e funcionalidades
 
@@ -94,7 +107,7 @@ Mantém o mínimo do protótipo (saldo, receitas, despesas, distribuição de ga
 - Estados vazios: os blocos que dependem de Planejamento, Patrimônio ou Metas mostram uma mensagem curta com atalho para a página.
 - Filtro de período padrão no topo (padrão: Mês atual). Os indicadores comparam com o período anterior de mesmo tamanho (mês anterior, trimestre anterior etc.; em "Todo o período" não há comparação).
 - Destaque: **Saldo do período** = receitas − despesas (o que sobrou do que entrou). O card mostra a legenda "R$ X deste saldo foi guardado" quando há Reservado no período. Abaixo, três indicadores: Receitas, Despesas (transações do tipo Despesa) e Reservado (transações do tipo Reserva: guardado menos resgatado), cada um com a comparação.
-- Uso do planejado por categoria de Gasto: planejado, gasto e % usado, com barra e alerta, mais o total. Mostra o planejamento do **mês em que o período termina** (limitado ao mês atual) e o título diz qual é ("Uso do planejado · novembro de 2026").
+- Uso do planejado por categoria de Gasto: disponível (valor do mês + sobra do mês anterior), gasto e % usado, com barra e alerta, mais o total. Quando há sobra, a linha diz "inclui R$ X de sobra". Mostra o planejamento do **mês em que o período termina** (limitado ao mês atual) e o título diz qual é ("Uso do planejado · novembro de 2026").
 - Fatura aberta de cada cartão ativo, com o dia de fechamento, Lançado e Previsto. Não depende do período.
 - Receitas × despesas por mês (barras): os meses do período; quando o período tem menos de 3 meses, os 6 meses até o fim do período.
 - Gastos (rosca): por categoria, com alternativa por banco ou cartão. Mostra as 5 maiores e agrupa o resto em "Outras". Substitui "Por tipo de pagamento" e "Método mais usado".
@@ -128,9 +141,9 @@ Página própria, entre Análise e Planejamento.
 
 Duas seções e um painel de visão final que se atualiza enquanto o usuário preenche.
 
-- **Planejar o mês:** seletor de mês (qualquer mês, passado, atual ou futuro), renda esperada, e uma linha por categoria com o valor do mês, o gasto, a % usada e o que resta. As categorias de Reserva aparecem numa área própria, só com o valor que vai guardar. Botão "Copiar do mês anterior" (o mês sem plano salvo abre vazio; não herda valores sozinho). "Sobra a alocar" = renda esperada − soma dos valores do mês (Gasto e Reserva); pode ficar negativa, com alerta. Só meses **futuros** têm estado Rascunho ou Confirmado (a confirmação gera os Pendentes de fixos e parcelas), continuam editáveis depois de confirmados e há um botão para voltar a Rascunho. No mês atual e nos passados não há confirmação: os Pendentes do mês atual são gerados automaticamente.
+- **Planejar o mês:** seletor de mês (qualquer mês, passado, atual ou futuro), renda esperada, e uma linha por categoria de Gasto com o valor do mês, a **sobra do mês anterior**, o gasto, o comprometido, a % usada e o que resta (sobre o disponível). A sobra é um campo editável à mão, com um botão que traz o "Resta" do mês anterior quando ele é positivo; o valor trazido continua editável (a sobra real pode ser diferente, por exemplo pelo rendimento no banco). As categorias de Reserva aparecem numa área própria, só com o valor que vai guardar, sem sobra. Botão "Copiar do mês anterior" (o mês sem plano salvo abre vazio; não herda valores sozinho): copia a renda e os valores do mês e **zera as sobras**. "Sobra a alocar" = renda esperada − soma dos valores do mês (Gasto e Reserva), **sem** a sobra do mês anterior; pode ficar negativa, com alerta. Só meses **futuros** têm estado Rascunho ou Confirmado (a confirmação gera os Pendentes de fixos e parcelas), continuam editáveis depois de confirmados e há um botão para voltar a Rascunho. No mês atual e nos passados não há confirmação: os Pendentes do mês atual são gerados automaticamente.
 - **Fixos e parcelados** (tudo do protótipo é mantido): cadastro de fixo (nome, categoria, valor padrão, mês de início e de fim, pagamento, observação) e de parcelado (nome, categoria, valor total, número de parcelas, início, pagamento, observação); indicadores de total mensal comprometido, fixos, parcelados ativos, parcelas pagas/totais, já quitado no mês e % do orçamento comprometido; filtros por categoria, valor mínimo e máximo, ordenação; alerta % configurável (campo na própria página, padrão 30%) com a marca "Alto impacto"; barra de progresso de parcelas. Ao confirmar o planejamento, cada fixo e cada parcela do mês viram transações Pendentes, com valor editável só naquele mês ou daqui em diante. O sistema pode criar Pendentes com data futura; a tela de lançamento manual continua recusando.
-- **Visão final:** painel ao lado com renda, total planejado, sobra a alocar, rosca da distribuição (gastos e reservas) e quanto está comprometido com fixos e parcelados.
+- **Visão final:** painel ao lado com renda, total planejado, sobra a alocar, rosca da distribuição (gastos e reservas) e quanto está comprometido com fixos e parcelados. Quando há sobra do mês anterior, uma linha separada mostra "Sobras trazidas: R$ X", fora do total planejado e da rosca.
 
 ### Metas
 
@@ -186,7 +199,7 @@ Cada entidade abaixo tem um dono (o usuário), datas de criação e atualizaçã
 | Cartão | nome, banco, dia de fechamento | dia de vencimento, cor |
 | Pagamento de fatura | cartão, mês do fechamento, data do pagamento | |
 | Forma de pagamento | nome | exige cartão |
-| Planejamento do mês | mês, renda esperada, valor do mês por categoria de Despesa (Gasto e Reserva), estado (Rascunho ou Confirmado) | observação |
+| Planejamento do mês | mês, renda esperada, valor do mês por categoria de Despesa (Gasto e Reserva), estado (Rascunho ou Confirmado) | observação, sobra do mês anterior por categoria de Gasto (padrão 0) |
 | Gasto fixo | nome, categoria, valor padrão, mês de início | mês de fim, forma de pagamento, observação |
 | Gasto parcelado | nome, categoria, valor total, número de parcelas, início | forma de pagamento, observação |
 | Meta | nome, valor alvo, categoria de Reserva | prazo (mês), observação |
@@ -258,7 +271,7 @@ Os itens abaixo foram conscientemente deixados de fora.
 
 ## Ordem de construção
 
-São onze módulos em sequência, mais o 3.5 de visual, cada um dependendo do anterior; cada módulo vira um prompt na etapa 3, com o checklist de "pronto quando" abaixo.
+São doze módulos em sequência, mais o 3.5 de visual, cada um dependendo do anterior; cada módulo vira um prompt na etapa 3, com o checklist de "pronto quando" abaixo.
 
 1. **Base:** Docker, Laravel, Inertia, PostgreSQL, tema claro/escuro, sidebar e componentes comuns (botão, modal, campos, cards). Pronto quando sobe com um comando e alterna o tema.
 2. **Login e cadastro:** conta, entrar, sair, isolamento por usuário. Pronto quando dois usuários não veem os dados um do outro.
@@ -272,6 +285,7 @@ São onze módulos em sequência, mais o 3.5 de visual, cada um dependendo do an
 9. **Metas:** metas ligadas a categorias de Reserva, Resgate, valor mensal sugerido e gráficos. Pronto quando guardar e resgatar na categoria move o progresso da meta e o resgate acima do guardado é recusado.
 10. **Relatórios:** quatro modelos prontos e construtor livre (Transações, Faturas, Patrimônio e Metas), prévia ao vivo, download em PDF e Excel, sem histórico. Pronto quando o PDF, o Excel e a prévia mostram os mesmos números e batem com a Análise.
 11. **Acabamento:** (perguntar ao autor sobre a exclusão de metas e de outros cadastros, hoje só arquivados); responsividade de todo o sistema (reduzir a janela do navegador sem quebrar elementos; isso substitui a regra "só desktop"), favicon e logo de verdade (hoje é um F branco sobre roxo), modo demo (usuário demo com 12 meses de dados fictícios coerentes com as regras), backup, README profissional escrito pelo agente (apresentação, funcionalidades, stack, como subir com Docker, regras de negócio, diagrama do banco e usuário demo; os prints são tirados pelo autor), mapa de rotas e revisão final.
+12. **Sobra do mês anterior:** campo por categoria de Gasto no Planejamento, botão que traz o "Resta" do mês anterior, disponível = valor do mês + sobra no uso do planejado (Planejamento e Dashboard), sem tocar em renda, Total planejado, Sobra a alocar e rosca. Pronto quando o exemplo de Alimentação (200 + 57, gasto 230) dá 89% e R$ 27 de resto, e o Total planejado de dezembro continua R$ 1.000.
 
 ## Decisões da revisão
 
@@ -309,10 +323,11 @@ Todos os pontos da revisão foram respondidos pelo autor; não há pendências a
 - **Tamanho:** módulo único, com revisão pelo próprio agente.
 - **Fixos e parcelas:** o sistema pode criar Pendentes com data futura (o lançamento manual não pode).
 - **Alto impacto:** porcentagem configurável num campo da própria página, padrão 30%.
-- **Fixos e parcelas por categoria:** a tabela do planejamento tem a coluna "Comprometido" (antes "Fixos e parcelas"), logo depois de "Gasto no mês": quanto, entre os fixos e parcelas ativos naquele mês **mais os Pendentes lançados à mão** (sem fixo nem parcela de origem), pertence à categoria. Conta mesmo sem confirmar o mês. É informativa (o "Resta" continua sendo valor do mês − gasto pago) e avisa "Passa do valor do mês" quando o comprometido é maior que o planejado.
+- **Fixos e parcelas por categoria:** a tabela do planejamento tem a coluna "Comprometido" (antes "Fixos e parcelas"), logo depois de "Gasto no mês": quanto, entre os fixos e parcelas ativos naquele mês **mais os Pendentes lançados à mão** (sem fixo nem parcela de origem), pertence à categoria. Conta mesmo sem confirmar o mês. É informativa (o "Resta" continua sendo disponível − gasto pago) e avisa "Passa do valor do mês" quando o comprometido é maior que o disponível (valor do mês + sobra, ajuste do módulo 12).
 - **Aba Fixos e parcelados:** mostra por padrão o que está ativo no mês selecionado; o que ainda não começou ou já terminou fica num grupo recolhido "Fora deste mês", com o motivo. O Pendente de cada mês só nasce quando aquele mês é confirmado.
 - **Mês de trabalho compartilhado:** o mês escolhido no Planejamento vale também para as Faturas e é lembrado enquanto o usuário estiver logado. O Dashboard não usa o mês de trabalho: tem filtro de período próprio (decisão do módulo 8). Há o atalho "Voltar ao mês atual". A Análise lembra os próprios filtros à parte, com "Limpar filtros".
 - Esta decisão substitui as regras de saldo com acúmulo e de remanejamento das seções anteriores deste documento (inclusive "Saldo inicial da categoria" e "Caixinha" em Decisões da revisão e "Ritmo diário" na Segunda revisão).
+- **Revisto no módulo 12:** o acúmulo volta, mas manual, pelo campo "Sobra do mês anterior" do planejamento. O saldo calculado com acúmulo automático, o saldo inicial da categoria e o remanejamento continuam fora.
 
 ### Módulo 6
 
@@ -397,3 +412,15 @@ Todos os pontos da revisão foram respondidos pelo autor; não há pendências a
 - **Usuário demo por comando** (`php artisan fintrack:demo`): recria do zero uma conta de demonstração com 12 meses de dados realistas e sempre iguais (semente fixa), relativos à data de hoje, sem tocar em nenhum outro usuário. Não roda em produção sem `--force`.
 - **Prints automáticos** (`npm run screenshots`): um script entra na conta demo e fotografa as telas principais nos dois temas para `docs/screenshots/`.
 - **README de portfólio em inglês** (`README.md`), com versão em português (`README.pt-BR.md`), prints, stack, como rodar, regras de negócio em destaque e uma seção sobre como o projeto foi feito com agentes de IA (dono do produto, orquestração e revisão, implementação pelo agente no editor, um módulo por vez).
+
+### Módulo 12 (sobra do mês anterior)
+
+- **Problema:** o orçamento simples do módulo 5 não deixava a sobra de uma categoria continuar disponível no mês seguinte, como o autor faz no banco.
+- **Caminho escolhido:** acúmulo manual. Cada item de planejamento de categoria de Gasto ganha a "Sobra do mês anterior" (zero ou maior, padrão 0), digitada pelo usuário. O sistema não guarda saldo acumulado: o disponível (valor do mês + sobra) é calculado.
+- **Botão de sugestão:** traz o "Resta" do mês anterior quando ele é positivo (com estouro ou sem plano no mês anterior, não traz nada). O campo continua claramente editável, porque a sobra real pode ser diferente (rendimento das caixinhas no banco). A sugestão não é guardada: só o valor que o usuário confirma no campo.
+- **Só Gasto:** categorias de Reserva não têm sobra.
+- **Sem sobra negativa:** estouro não passa para o mês seguinte.
+- **Onde a sobra conta:** % usada, "Resta", estouro, "perto do limite" e o aviso "Passa do valor do mês" do Comprometido, no Planejamento e no "Uso do planejado" do Dashboard (com a nota "inclui R$ X de sobra").
+- **Onde a sobra não conta:** renda esperada, Total planejado, Sobra a alocar, rosca da visão final, % do orçamento comprometido, "Alto impacto", Receitas, Despesas, Saldo do período, gráficos de receitas, Análise, Faturas, Metas, Patrimônio e Relatórios. A visão final mostra "Sobras trazidas: R$ X" separado.
+- **Copiar do mês anterior:** copia a renda e os valores do mês e zera as sobras.
+- **Nome:** "Sobra do mês anterior" por enquanto; pode ser encurtado se ocupar espaço demais na tabela.
