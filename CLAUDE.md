@@ -20,7 +20,7 @@ Este arquivo é lido no início de toda sessão. As regras detalhadas do projeto
 
 ## Documentação (substitui as regras antigas de "nunca editar")
 
-As regras do Cursor importadas abaixo dizem que `docs/product-vision.md` e `docs/architecture.md` não podem ser editados pelo agente. **Isso mudou:** agora você mantém toda a documentação atualizada, inclusive esses dois arquivos, `docs/route-map.md`, os READMEs (`README.md` e `README.pt-BR.md`), as regras em `.cursor/rules/` e este `CLAUDE.md`.
+Você mantém toda a documentação atualizada (as regras do Cursor já foram alinhadas a isso no Módulo 12), inclusive `docs/product-vision.md`, `docs/architecture.md`, `docs/route-map.md`, os READMEs (`README.md` e `README.pt-BR.md`), as regras em `.cursor/rules/` e este `CLAUDE.md`.
 
 - Atualize só o que a tarefa mudou de fato. Não reescreva por estilo, não "arrume" seções que não têm relação com a tarefa.
 - `docs/architecture.md` e `docs/route-map.md` descrevem o código como ele está: atualize junto com a implementação, nunca antes.

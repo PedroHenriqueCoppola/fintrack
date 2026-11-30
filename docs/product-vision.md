@@ -423,4 +423,8 @@ Todos os pontos da revisão foram respondidos pelo autor; não há pendências a
 - **Onde a sobra conta:** % usada, "Resta", estouro, "perto do limite" e o aviso "Passa do valor do mês" do Comprometido, no Planejamento e no "Uso do planejado" do Dashboard (com a nota "inclui R$ X de sobra").
 - **Onde a sobra não conta:** renda esperada, Total planejado, Sobra a alocar, rosca da visão final, % do orçamento comprometido, "Alto impacto", Receitas, Despesas, Saldo do período, gráficos de receitas, Análise, Faturas, Metas, Patrimônio e Relatórios. A visão final mostra "Sobras trazidas: R$ X" separado.
 - **Copiar do mês anterior:** copia a renda e os valores do mês e zera as sobras.
-- **Nome:** "Sobra do mês anterior" por enquanto; pode ser encurtado se ocupar espaço demais na tabela.
+- **Nome:** "Sobra do mês anterior"; na tabela o cabeçalho é "Sobra anterior", com o nome completo na dica e no rótulo do campo.
+- **Botão por linha (ajuste da implementação):** com o campo em 0 e havendo sugestão, aparece "Trazer R$ X" abaixo do campo; com o campo preenchido e diferente da sugestão, só o texto discreto "Resta de <mês>: R$ X", sem botão (a sobra real quase nunca bate por causa do rendimento); com o campo igual à sugestão, nada. Quando o mês anterior ainda não terminou, o botão e o texto dizem "até hoje".
+- **Botão geral:** "Trazer sobras de <mês>" ao lado do "Copiar", só preenche os campos em 0 (nunca sobrescreve o digitado), numa única gravação.
+- **Gravação:** a sobra ausente no envio mantém a gravada (0 em item novo).
+- **Visão final:** "Comprometido: R$ X" diz "dentro do planejado" ou "passa do planejado", comparando com o valor do mês de Gasto sem a sobra (a mesma base do % comprometido).

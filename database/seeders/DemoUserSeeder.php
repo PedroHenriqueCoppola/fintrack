@@ -751,9 +751,65 @@ class DemoUserSeeder extends Seeder
                 'expected_income' => $income[$key] ?? '7300.00',
                 'items' => $items,
             ]);
+
+            if ($offset === -1 || $offset === 0) {
+                $this->carryovers($key, $offset === 0);
+            }
         }
 
         $this->planning->confirm($this->monthKey(1));
+    }
+
+    /**
+     * Brings last month's leftover into a few spending categories, the way the
+     * author does it: Mercado takes the suggestion as it is, Lazer a little more
+     * (the money earned interest in the bank). In the current month Saúde is
+     * left at zero so the "Trazer" button shows up.
+     */
+    private function carryovers(string $key, bool $current): void
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $page = $this->planning->page($user, $key, 'plan', [
+            'category_id' => null,
+            'min_amount' => null,
+            'max_amount' => null,
+            'sort' => 'name',
+        ]);
+        $lines = collect($page['plan']['spending'])->keyBy('category_id');
+        $items = [];
+
+        foreach (['Mercado' => '0.00', 'Lazer' => '4.37', 'Saúde' => '0.00'] as $name => $interest) {
+            if ($current && $name === 'Saúde') {
+                continue;
+            }
+
+            $line = $lines->get($this->categories[$name]->id);
+            $suggested = $line['suggested_carryover'] ?? null;
+
+            if ($suggested === null) {
+                continue;
+            }
+
+            $items[] = [
+                'category_id' => $line['category_id'],
+                'amount' => $line['planned'],
+                'carryover' => Money::add($suggested, $interest),
+            ];
+        }
+
+        if ($items === []) {
+            return;
+        }
+
+        $this->planning->save($key, [
+            'expected_income' => $page['plan']['expected_income'],
+            'items' => $items,
+        ]);
     }
 
     /**

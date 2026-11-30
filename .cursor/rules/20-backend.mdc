@@ -15,7 +15,7 @@ alwaysApply: false
 
 ## Source of truth
 - The backend computes every balance, total and derived value. The frontend never sends computed values.
-- The category available balance is always derived from history (previous balance + month value +/- reallocations - expenses) and never stored.
+- The category available amount is month value + the carryover typed in the plan ("Sobra do mês anterior"), computed and never stored. There is no automatic rollover, no reallocation and no initial balance. The carryover never counts as income, planned total, amount left to assign or committed percent.
 
 ## Money and dates
 - Money columns are `DECIMAL(15,2)`. Never use float. Use string decimals or BCMath for arithmetic.

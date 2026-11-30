@@ -14,12 +14,14 @@ class MonthlyPlanItem extends Model
         'monthly_plan_id',
         'category_id',
         'amount',
+        'carryover',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'carryover' => 'decimal:2',
         ];
     }
 

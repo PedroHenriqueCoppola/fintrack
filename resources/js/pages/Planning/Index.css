@@ -102,6 +102,13 @@
     color: var(--color-negative-text);
 }
 
+.plan-carried {
+    margin: 0 0 1.4rem;
+    color: var(--color-text-muted);
+    font-size: 1.25rem;
+    font-weight: 500;
+}
+
 .plan-lead {
     margin-bottom: 1.4rem;
     font-size: 1.4rem;
@@ -178,6 +185,55 @@
 
 .plan-table__amount {
     width: 14rem;
+}
+
+.plan-carry-hint {
+    display: block;
+    max-width: 12rem;
+    height: 1.6rem;
+    margin-top: 0.4rem;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.6rem;
+    white-space: nowrap;
+}
+
+.plan-carry-hint--text {
+    display: flex;
+    gap: 0.4rem;
+    color: var(--color-text-muted);
+}
+
+.plan-carry-hint__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.plan-carry-hint__value {
+    flex-shrink: 0;
+}
+
+.plan-bring {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-chip-text);
+    font: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--transition);
+}
+
+.plan-bring:hover:not(:disabled) {
+    color: var(--color-text);
+    text-decoration: underline;
 }
 
 .plan-stack {

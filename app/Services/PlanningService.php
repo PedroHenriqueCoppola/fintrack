@@ -39,6 +39,8 @@ class PlanningService
         $amounts = $this->amountMap($plan);
         $income = Money::of($plan?->expected_income ?? '0');
         $movement = $this->monthMovement($start, $end);
+        $previousKey = Month::shift($monthKey, -1);
+        $suggestions = $this->carryoverSuggestions($previous, $previousKey);
         $categories = Category::query()
             ->where('applies_to', 'expense')
             ->orderByRaw("case when nature = 'reserve' then 1 else 0 end")
@@ -65,7 +67,8 @@ class PlanningService
 
         foreach ($categories as $category) {
             $known = array_key_exists($category->id, $amounts);
-            $planned = $amounts[$category->id] ?? '0.00';
+            $planned = $amounts[$category->id]['amount'] ?? '0.00';
+            $carryover = $amounts[$category->id]['carryover'] ?? '0.00';
             $categorySpent = $movement['spent'][$category->id] ?? '0.00';
             $savedAmount = $movement['saved'][$category->id] ?? '0.00';
             $hasSpent = Money::compare($categorySpent, '0') === 1;
@@ -78,6 +81,7 @@ class PlanningService
             $line = $this->line(
                 $category,
                 $planned,
+                $carryover,
                 $categorySpent,
                 $committedByCategory[$category->id] ?? '0.00',
             );
@@ -86,6 +90,7 @@ class PlanningService
                 $line['saved'] = $savedAmount;
                 $reserveLines[] = $line;
             } else {
+                $line['suggested_carryover'] = $suggestions[$category->id] ?? null;
                 $spendingLines[] = $line;
             }
         }
@@ -111,6 +116,11 @@ class PlanningService
                     ? Month::phrase($previous->month->format('Y-m'))
                     : null,
                 'expected_income' => $income,
+                'carryover_source' => [
+                    'month' => $previousKey,
+                    'name' => $previousKey !== null ? Month::name($previousKey, true) : null,
+                    'in_progress' => $previousKey !== null && $previousKey >= Month::currentKey(),
+                ],
                 'has_values' => $this->hasValues($income, $spendingLines, $reserveLines),
                 'spending' => $spendingLines,
                 'reserves' => $reserveLines,
@@ -139,8 +149,20 @@ class PlanningService
             $plan->expected_income = Money::of($data['expected_income']);
             $plan->save();
 
+            $ids = array_map(fn (array $item) => (int) $item['category_id'], $data['items']);
+            $natures = Category::query()->whereIn('id', $ids)->pluck('nature', 'id');
+
             foreach ($data['items'] as $item) {
-                $this->putItem($plan, (int) $item['category_id'], Money::of($item['amount']));
+                $categoryId = (int) $item['category_id'];
+                $carryover = array_key_exists('carryover', $item) ? Money::of($item['carryover']) : null;
+
+                $this->putItem(
+                    $plan,
+                    $categoryId,
+                    Money::of($item['amount']),
+                    $carryover,
+                    ($natures[$categoryId] ?? null) === 'spending',
+                );
             }
         });
     }
@@ -157,7 +179,7 @@ class PlanningService
             $plan->items()->delete();
 
             foreach ($previous?->items ?? [] as $item) {
-                $this->putItem($plan, (int) $item->category_id, Money::of($item->amount));
+                $this->putItem($plan, (int) $item->category_id, Money::of($item->amount), '0.00', false);
             }
         });
     }
@@ -188,7 +210,8 @@ class PlanningService
 
     /**
      * Spending categories for the Dashboard: the same line the planning page
-     * builds (competence date, percent, remaining, near the limit, over).
+     * builds (competence date, percent, remaining, near the limit, over),
+     * all over the available amount (month value + carryover).
      * Only a saved plan counts. At most six lines, highest percent first,
      * plus the month total of every spending category that has a value or a spend.
      *
@@ -222,31 +245,36 @@ class PlanningService
 
         foreach ($categories as $index => $category) {
             $known = array_key_exists($category->id, $amounts);
-            $planned = $amounts[$category->id] ?? '0.00';
+            $planned = $amounts[$category->id]['amount'] ?? '0.00';
+            $carryover = $amounts[$category->id]['carryover'] ?? '0.00';
             $categorySpent = $spent[$category->id] ?? '0.00';
             $hasSpent = Money::compare($categorySpent, '0') === 1;
-            $hasPlanned = Money::compare($planned, '0') === 1;
+            $hasAvailable = Money::compare(Money::add($planned, $carryover), '0') === 1;
 
             if ($category->archived_at !== null && ! $known && ! $hasSpent) {
                 continue;
             }
 
-            if (! $hasPlanned && ! $hasSpent) {
+            if (! $hasAvailable && ! $hasSpent) {
                 continue;
             }
 
-            $line = $this->line($category, $planned, $categorySpent, '0.00');
+            $line = $this->line($category, $planned, $carryover, $categorySpent, '0.00');
             $line['sort'] = $index;
             $lines[] = $line;
         }
 
         $totalPlanned = '0.00';
+        $totalCarryover = '0.00';
         $totalSpent = '0.00';
 
         foreach ($lines as $line) {
             $totalPlanned = Money::add($totalPlanned, $line['planned']);
+            $totalCarryover = Money::add($totalCarryover, $line['carryover'] ?? '0');
             $totalSpent = Money::add($totalSpent, $line['spent'] ?? '0');
         }
+
+        $totalAvailable = Money::add($totalPlanned, $totalCarryover);
 
         usort($lines, function (array $left, array $right): int {
             $leftRank = $left['used_percent'] ?? ($left['over'] ? 100000 : -1);
@@ -265,15 +293,17 @@ class PlanningService
             return $line;
         }, array_slice($lines, 0, 6));
 
-        $percent = Money::usedPercent($totalSpent, $totalPlanned);
+        $percent = Money::usedPercent($totalSpent, $totalAvailable);
 
         $payload['lines'] = $visible;
         $payload['total'] = [
             'planned' => $totalPlanned,
+            'carryover' => $totalCarryover,
+            'available' => $totalAvailable,
             'spent' => $totalSpent,
-            'remaining' => Money::sub($totalPlanned, $totalSpent),
+            'remaining' => Money::sub($totalAvailable, $totalSpent),
             'used_percent' => $percent,
-            'over' => Money::compare($totalSpent, $totalPlanned) === 1 && Money::compare($totalPlanned, '0') === 1,
+            'over' => Money::compare($totalSpent, $totalAvailable) === 1 && Money::compare($totalAvailable, '0') === 1,
             'near_limit' => $percent !== null && $percent >= 90 && $percent <= 100,
         ];
 
@@ -426,7 +456,11 @@ class PlanningService
         return $plan;
     }
 
-    private function putItem(MonthlyPlan $plan, int $categoryId, string $amount): void
+    /**
+     * A null carryover keeps the saved one (zero on a new item).
+     * A category that is not a spending category never keeps a carryover.
+     */
+    private function putItem(MonthlyPlan $plan, int $categoryId, string $amount, ?string $carryover, bool $spending): void
     {
         $item = $plan->items()->where('category_id', $categoryId)->first();
 
@@ -434,34 +468,75 @@ class PlanningService
             $item = new MonthlyPlanItem;
             $item->monthly_plan_id = $plan->id;
             $item->category_id = $categoryId;
+            $item->carryover = '0.00';
         }
 
         $item->amount = $amount;
+
+        if (! $spending) {
+            $item->carryover = '0.00';
+        } elseif ($carryover !== null) {
+            $item->carryover = $carryover;
+        }
+
         $item->save();
     }
 
     /**
-     * @return array<int, string>
+     * @return array<int, array{amount: string, carryover: string}>
      */
     private function amountMap(?MonthlyPlan $plan): array
     {
         $amounts = [];
 
         foreach ($plan?->items ?? [] as $item) {
-            $amounts[(int) $item->category_id] = Money::of($item->amount);
+            $amounts[(int) $item->category_id] = [
+                'amount' => Money::of($item->amount),
+                'carryover' => Money::of($item->carryover),
+            ];
         }
 
         return $amounts;
     }
 
     /**
+     * Positive "Resta" of each category in the month right before this one:
+     * month value + carryover - paid spend. Only that month counts, so a gap
+     * without a plan suggests nothing. Never stored. Two queries at most.
+     *
+     * @return array<int, string>
+     */
+    private function carryoverSuggestions(?MonthlyPlan $previous, ?string $previousKey): array
+    {
+        if ($previousKey === null || ! $previous instanceof MonthlyPlan || $previous->month->format('Y-m') !== $previousKey) {
+            return [];
+        }
+
+        $previous->load('items');
+        $spent = $this->spending->totals(Month::start($previousKey), Month::end($previousKey));
+        $suggestions = [];
+
+        foreach ($this->amountMap($previous) as $categoryId => $values) {
+            $available = Money::add($values['amount'], $values['carryover']);
+            $remaining = Money::sub($available, $spent[$categoryId] ?? '0.00');
+
+            if (Money::compare($remaining, '0') === 1) {
+                $suggestions[$categoryId] = $remaining;
+            }
+        }
+
+        return $suggestions;
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function line(Category $category, string $planned, string $spent, string $committed): array
+    private function line(Category $category, string $planned, string $carryover, string $spent, string $committed): array
     {
         $reserve = $category->nature === 'reserve';
-        $percent = $reserve ? null : Money::usedPercent($spent, $planned);
-        $over = ! $reserve && Money::compare($spent, $planned) === 1;
+        $available = $reserve ? $planned : Money::add($planned, $carryover);
+        $percent = $reserve ? null : Money::usedPercent($spent, $available);
+        $over = ! $reserve && Money::compare($spent, $available) === 1;
 
         return [
             'category_id' => $category->id,
@@ -471,10 +546,12 @@ class PlanningService
             'color' => $category->color,
             'nature' => $category->nature,
             'planned' => $planned,
+            'carryover' => $reserve ? null : $carryover,
+            'available' => $reserve ? null : $available,
             'spent' => $reserve ? null : $spent,
-            'remaining' => $reserve ? null : Money::sub($planned, $spent),
+            'remaining' => $reserve ? null : Money::sub($available, $spent),
             'committed' => $reserve ? null : $committed,
-            'committed_over' => ! $reserve && Money::compare($committed, $planned) === 1,
+            'committed_over' => ! $reserve && Money::compare($committed, $available) === 1,
             'used_percent' => $percent,
             'over' => $over,
             'near_limit' => $percent !== null && $percent >= 90 && $percent <= 100,
@@ -498,6 +575,11 @@ class PlanningService
         }
 
         $toAllocate = Money::sub($income, $totalPlanned);
+        $carryoverTotal = '0.00';
+
+        foreach ($spendingLines as $line) {
+            $carryoverTotal = Money::add($carryoverTotal, $line['carryover'] ?? '0');
+        }
 
         return [
             'expected_income' => $income,
@@ -506,7 +588,9 @@ class PlanningService
             'spending_planned' => $spendingPlanned,
             'reserve_planned' => $reservePlanned,
             'total_spent' => $totalSpent,
+            'carryover_total' => $carryoverTotal,
             'committed' => $committed,
+            'committed_over' => Money::compare($committed, $spendingPlanned) === 1,
             'committed_percent' => Money::compare($spendingPlanned, '0') === 1
                 ? Money::usedPercent($committed, $spendingPlanned)
                 : null,
@@ -539,7 +623,7 @@ class PlanningService
         }
 
         foreach ([...$spendingLines, ...$reserveLines] as $line) {
-            if (Money::compare($line['planned'], '0') === 1) {
+            if (Money::compare($line['planned'], '0') === 1 || Money::compare($line['carryover'] ?? '0', '0') === 1) {
                 return true;
             }
         }

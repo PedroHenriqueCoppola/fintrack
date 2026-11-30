@@ -119,22 +119,13 @@ class Money
     }
 
     /**
-     * Integer percent of planned that was spent.
-     * The division is rounded half up to one decimal, then that result
-     * is rounded half up to the integer shown on the screen.
+     * Integer percent of planned that was spent, rounded half up once
+     * (230 of 257 is 89.49%, shown as 89%).
      * A planned amount of zero has no percent.
      */
     public static function usedPercent(mixed $spent, mixed $planned): ?int
     {
-        if (self::compare($planned, '0') !== 1) {
-            return null;
-        }
-
-        $ratio = bcdiv(self::of($spent), self::of($planned), 8);
-        $scaled = bcmul($ratio, '100', 8);
-        $oneDecimal = self::roundHalfUp($scaled, 1);
-
-        return (int) self::roundHalfUp($oneDecimal, 0);
+        return self::wholePercent($spent, $planned);
     }
 
     /**
