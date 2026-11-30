@@ -137,6 +137,18 @@ function PlanBar({ line }) {
     return <UsageBar percent={line.used_percent} over={line.over} nearLimit={line.near_limit} />;
 }
 
+function hasCarryover(value) {
+    return String(value ?? '').replace(/[0.]/g, '') !== '';
+}
+
+function CarryoverNote({ value }) {
+    if (!hasCarryover(value)) {
+        return null;
+    }
+
+    return <p className="dashboard-cat__carry">{`inclui ${formatPlainMoney(value)} de sobra`}</p>;
+}
+
 function remainingLabel(value) {
     if (String(value).startsWith('-')) {
         return formatMoney(value);
@@ -324,8 +336,9 @@ export default function Index({
                                                     <div className="dashboard-cat__copy">
                                                         <p className="dashboard-cat__name">{line.name}</p>
                                                         <p className="dashboard-cat__meta">
-                                                            {`${formatPlainMoney(line.spent)} de ${formatPlainMoney(line.planned)}`}
+                                                            {`${formatPlainMoney(line.spent)} de ${formatPlainMoney(line.available)}`}
                                                         </p>
+                                                        <CarryoverNote value={line.carryover} />
                                                     </div>
                                                     <p className={String(line.remaining).startsWith('-') ? 'dashboard-cat__rest dashboard-cat__rest--over' : 'dashboard-cat__rest'}>
                                                         {remainingLabel(line.remaining)}
@@ -341,8 +354,9 @@ export default function Index({
                                         <div>
                                             <p className="dashboard-cat__name">Total do mês</p>
                                             <p className="dashboard-cat__meta">
-                                                {`${formatPlainMoney(planning.total.spent)} de ${formatPlainMoney(planning.total.planned)}`}
+                                                {`${formatPlainMoney(planning.total.spent)} de ${formatPlainMoney(planning.total.available)}`}
                                             </p>
+                                            <CarryoverNote value={planning.total.carryover} />
                                         </div>
                                         <PlanBar line={planning.total} />
                                     </div>

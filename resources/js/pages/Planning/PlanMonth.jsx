@@ -105,12 +105,55 @@ function buildForm(plan) {
     return {
         expected_income: storedMoney(plan.expected_income),
         amounts: Object.fromEntries(rows.map((row) => [row.category_id, storedMoney(row.planned)])),
+        carryovers: Object.fromEntries(plan.spending.map((row) => [row.category_id, storedMoney(row.carryover)])),
     };
+}
+
+function CarryoverHint({ row, value, source, onBring }) {
+    const suggestion = row.suggested_carryover;
+
+    if (suggestion == null || !source?.name) {
+        return <span className="plan-carry-hint" />;
+    }
+
+    const amount = formatPlainMoney(suggestion);
+    const untilToday = source.in_progress ? ' até hoje' : '';
+
+    if (isZero(value)) {
+        const full = `Trazer ${amount} que restaram em ${source.name}${untilToday} para ${row.name}`;
+
+        return (
+            <span className="plan-carry-hint">
+                <button
+                    type="button"
+                    className="plan-bring"
+                    onClick={onBring}
+                    title={full}
+                    aria-label={full}
+                >
+                    {`Trazer ${amount}`}
+                </button>
+            </span>
+        );
+    }
+
+    if (sameMoney(moneyPayload(value, '0'), suggestion)) {
+        return <span className="plan-carry-hint" />;
+    }
+
+    const full = `Resta de ${source.name}${untilToday}: ${amount}`;
+
+    return (
+        <span className="plan-carry-hint plan-carry-hint--text" title={full}>
+            <span aria-hidden="true">{`Sobrou ${amount}`}</span>
+            <span className="visually-hidden">{full}</span>
+        </span>
+    );
 }
 
 export default function PlanMonth({ month, plan, navigation }) {
     const rows = [...plan.spending, ...plan.reserves];
-    const signature = `${plan.expected_income}|${rows.map((row) => `${row.category_id}:${row.planned}`).join('|')}`;
+    const signature = `${plan.expected_income}|${rows.map((row) => `${row.category_id}:${row.planned}:${row.carryover ?? ''}`).join('|')}`;
     const seen = useRef(signature);
     const form = useForm(buildForm(plan));
     const dataRef = useRef(form.data);
@@ -150,11 +193,20 @@ export default function PlanMonth({ month, plan, navigation }) {
             }
 
             Object.keys(next.amounts).forEach((id) => {
-                const edited = String(focusedRef.current) === String(id)
+                const edited = focusedRef.current === `amount:${id}`
                     || current.amounts?.[id] !== snapshot.amounts?.[id];
 
                 if (edited) {
                     next.amounts[id] = current.amounts?.[id] ?? '';
+                }
+            });
+
+            Object.keys(next.carryovers).forEach((id) => {
+                const edited = focusedRef.current === `carryover:${id}`
+                    || current.carryovers?.[id] !== snapshot.carryovers?.[id];
+
+                if (edited) {
+                    next.carryovers[id] = current.carryovers?.[id] ?? '';
                 }
             });
         }
@@ -163,21 +215,30 @@ export default function PlanMonth({ month, plan, navigation }) {
         form.clearErrors();
     }, [signature]);
 
-    function save(nextAmounts, nextIncome) {
+    function save(next) {
         const id = requestRef.current + 1;
         requestRef.current = id;
         snapshotRef.current = {
             id,
-            income: nextIncome,
-            amounts: { ...nextAmounts },
+            income: next.expected_income,
+            amounts: { ...next.amounts },
+            carryovers: { ...next.carryovers },
         };
 
         const payload = {
-            expected_income: moneyPayload(nextIncome, '0'),
-            items: rows.map((row) => ({
-                category_id: row.category_id,
-                amount: moneyPayload(nextAmounts[row.category_id], '0'),
-            })),
+            expected_income: moneyPayload(next.expected_income, '0'),
+            items: rows.map((row) => {
+                const item = {
+                    category_id: row.category_id,
+                    amount: moneyPayload(next.amounts[row.category_id], '0'),
+                };
+
+                if (row.nature === 'spending') {
+                    item.carryover = moneyPayload(next.carryovers[row.category_id], '0');
+                }
+
+                return item;
+            }),
         };
 
         form.transform(() => payload);
@@ -208,7 +269,7 @@ export default function PlanMonth({ month, plan, navigation }) {
             return;
         }
 
-        save(form.data.amounts, form.data.expected_income);
+        save(form.data);
     }
 
     function blurAmount(categoryId) {
@@ -220,7 +281,38 @@ export default function PlanMonth({ month, plan, navigation }) {
             return;
         }
 
-        save(form.data.amounts, form.data.expected_income);
+        save(form.data);
+    }
+
+    function blurCarryover(categoryId) {
+        const row = plan.spending.find((item) => item.category_id === categoryId);
+        const next = moneyPayload(form.data.carryovers[categoryId], '0');
+        const saved = moneyPayload(row?.carryover, '0');
+
+        if (sameMoney(next, saved)) {
+            return;
+        }
+
+        save(form.data);
+    }
+
+    function bringCarryovers(categoryIds) {
+        const carryovers = { ...form.data.carryovers };
+
+        categoryIds.forEach((categoryId) => {
+            const row = plan.spending.find((item) => item.category_id === categoryId);
+            carryovers[categoryId] = storedMoney(row?.suggested_carryover);
+        });
+
+        const next = { ...form.data, carryovers };
+        setNotice('');
+        form.setData(next);
+        form.clearErrors(...categoryIds.map((categoryId) => {
+            const index = rows.findIndex((item) => item.category_id === categoryId);
+
+            return `items.${index}.carryover`;
+        }));
+        save(next);
     }
 
     function runCopy() {
@@ -258,6 +350,10 @@ export default function PlanMonth({ month, plan, navigation }) {
 
     const summary = plan.summary;
     const confirmed = plan.status === 'confirmed';
+    const source = plan.carryover_source;
+    const bringable = plan.spending
+        .filter((row) => row.suggested_carryover != null && isZero(form.data.carryovers[row.category_id]))
+        .map((row) => row.category_id);
 
     return (
         <>
@@ -288,6 +384,14 @@ export default function PlanMonth({ month, plan, navigation }) {
                             <p className="plan-save" role="status">
                                 {form.processing ? 'Salvando…' : notice}
                             </p>
+                            {bringable.length > 0 && source?.name ? (
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => bringCarryovers(bringable)}
+                                >
+                                    {`Trazer sobras de ${source.name}${source.in_progress ? ' até hoje' : ''}`}
+                                </Button>
+                            ) : null}
                             {plan.previous_plan_label ? (
                                 <Button
                                     variant={plan.has_values ? 'secondary' : 'primary'}
@@ -300,11 +404,12 @@ export default function PlanMonth({ month, plan, navigation }) {
                         </div>
                     </div>
                     <div className="plan-table-wrap" tabIndex={0} role="region" aria-label="Categorias de gasto">
-                        <table className="plan-table">
+                        <table className="plan-table plan-table--spending">
                             <thead>
                                 <tr>
                                     <th>Categoria</th>
                                     <th>Valor do mês</th>
+                                    <th title="Sobra do mês anterior">Sobra anterior</th>
                                     <th className="is-right">Gasto no mês</th>
                                     <th className="is-right" title="Fixos, parcelas e pendentes lançados à mão">Comprometido</th>
                                     <th className="is-right">Usado</th>
@@ -315,6 +420,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                                 {plan.spending.map((row) => {
                                     const index = rows.findIndex((item) => item.category_id === row.category_id);
                                     const error = form.errors[`items.${index}.amount`] || form.errors[`items.${index}.category_id`];
+                                    const carryoverValue = form.data.carryovers[row.category_id] ?? '';
 
                                     return (
                                         <tr key={row.category_id}>
@@ -325,7 +431,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                                                     value={form.data.amounts[row.category_id] ?? ''}
                                                     error={error}
                                                     onFocus={() => {
-                                                        focusedRef.current = row.category_id;
+                                                        focusedRef.current = `amount:${row.category_id}`;
                                                     }}
                                                     onChange={(value) => {
                                                         setNotice('');
@@ -339,15 +445,45 @@ export default function PlanMonth({ month, plan, navigation }) {
                                                     }}
                                                     onBlur={() => blurAmount(row.category_id)}
                                                 />
+                                                <span className="plan-carry-hint" aria-hidden="true" />
                                             </td>
-                                            <td className="is-right"><MoneyText value={row.spent} /></td>
+                                            <td className="plan-table__amount">
+                                                <AmountField
+                                                    label={`Sobra do mês anterior de ${row.name}`}
+                                                    value={carryoverValue}
+                                                    error={form.errors[`items.${index}.carryover`]}
+                                                    onFocus={() => {
+                                                        focusedRef.current = `carryover:${row.category_id}`;
+                                                    }}
+                                                    onChange={(value) => {
+                                                        setNotice('');
+                                                        setField((data) => ({
+                                                            ...data,
+                                                            carryovers: {
+                                                                ...data.carryovers,
+                                                                [row.category_id]: value,
+                                                            },
+                                                        }), `items.${index}.carryover`);
+                                                    }}
+                                                    onBlur={() => blurCarryover(row.category_id)}
+                                                />
+                                                <CarryoverHint
+                                                    row={row}
+                                                    value={carryoverValue}
+                                                    source={source}
+                                                    onBring={() => bringCarryovers([row.category_id])}
+                                                />
+                                            </td>
+                                            <td className="is-right">
+                                                <span className="plan-line"><MoneyText value={row.spent} /></span>
+                                            </td>
                                             <td className="is-right">
                                                 <StackValue note={row.committed_over ? 'Passa do valor do mês' : ''}>
                                                     <MoneyText value={row.committed} />
                                                 </StackValue>
                                             </td>
                                             <td className="is-right">
-                                                {isZero(row.planned) ? (
+                                                {isZero(row.available) ? (
                                                     <StackValue>
                                                         <span className="plan-muted">—</span>
                                                     </StackValue>
@@ -360,7 +496,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                                                 )}
                                             </td>
                                             <td className="is-right">
-                                                <MoneyText value={row.remaining} />
+                                                <span className="plan-line"><MoneyText value={row.remaining} /></span>
                                             </td>
                                         </tr>
                                     );
@@ -387,7 +523,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                                                         value={form.data.amounts[row.category_id] ?? ''}
                                                         error={error}
                                                         onFocus={() => {
-                                                            focusedRef.current = row.category_id;
+                                                            focusedRef.current = `amount:${row.category_id}`;
                                                         }}
                                                         onChange={(value) => {
                                                             setNotice('');
@@ -402,7 +538,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                                                         onBlur={() => blurAmount(row.category_id)}
                                                     />
                                                 </td>
-                                                <td className="plan-saved" colSpan={4}>
+                                                <td className="plan-saved" colSpan={5}>
                                                     {`Guardado: ${formatNeutralMoney(row.saved ?? '0.00')}`}
                                                 </td>
                                             </tr>
@@ -429,6 +565,9 @@ export default function PlanMonth({ month, plan, navigation }) {
                     {String(summary.to_allocate).startsWith('-') ? (
                         <p className="plan-alert">Você planejou mais que a renda esperada</p>
                     ) : null}
+                    {!isZero(summary.carryover_total) ? (
+                        <p className="plan-carried">{`Sobras trazidas: ${plain(summary.carryover_total)}`}</p>
+                    ) : null}
                     <svg className="plan-donut" viewBox="0 0 120 120" role="img" aria-label="Distribuição do planejado">
                         <circle cx="60" cy="60" r="44" className="plan-donut__track" />
                         <circle
@@ -451,7 +590,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                         Gastos {plain(summary.spending_planned)} · Reservas {plain(summary.reserve_planned)}
                     </p>
                     <p className="plan-note">
-                        {`Comprometido: ${plain(summary.committed)}, dentro do planejado`}
+                        {`Comprometido: ${plain(summary.committed)}, ${summary.committed_over ? 'passa do planejado' : 'dentro do planejado'}`}
                     </p>
                     {navigation.is_future ? (
                         confirmed ? (
@@ -495,8 +634,8 @@ export default function PlanMonth({ month, plan, navigation }) {
                 open={confirmCopy}
                 title={plan.previous_plan_label ? `Copiar de ${plan.previous_plan_label}?` : 'Copiar do mês anterior?'}
                 message={plan.previous_plan_label
-                    ? `A renda esperada e os valores deste mês serão substituídos pelos de ${plan.previous_plan_label}.`
-                    : 'A renda esperada e os valores deste mês serão substituídos pelos do mês anterior.'}
+                    ? `A renda esperada e os valores deste mês serão substituídos pelos de ${plan.previous_plan_label}, e as sobras do mês anterior voltam para zero.`
+                    : 'A renda esperada e os valores deste mês serão substituídos pelos do mês anterior, e as sobras do mês anterior voltam para zero.'}
                 confirmLabel="Copiar"
                 busyLabel="Copiando…"
                 busy={copying}

@@ -370,6 +370,13 @@
     font-weight: 500;
 }
 
+.dashboard-cat__carry {
+    margin: 0.2rem 0 0;
+    color: var(--color-text-subtle);
+    font-size: 1.25rem;
+    font-weight: 500;
+}
+
 .dashboard-cat__rest {
     margin: 0 0 0 auto;
     font-size: 1.6rem;

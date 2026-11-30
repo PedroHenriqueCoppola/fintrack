@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Fintrack
 
-Personal finance web app: transactions, budget by category with rollover, monthly planning, goals, net worth snapshots and reports.
+Personal finance web app: transactions, monthly budget by category (with a manual "leftover from last month" per spending category, never an automatic rollover), monthly planning, goals, net worth snapshots and reports.
 
 The business rules live in `docs/product-vision.md`. Read the relevant sections before implementing anything. If the code, the user's request and that document disagree, stop and ask the user before continuing.
 

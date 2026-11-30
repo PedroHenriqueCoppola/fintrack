@@ -73,7 +73,7 @@ As tabelas padrão do Laravel (`sessions`, `cache`, `jobs`, `password_reset_toke
 | tags | user_id, name | |
 | tag_transaction | tag_id, transaction_id | |
 | monthly_plans | user_id, month (dia 1), expected_income (>= 0, padrão 0), status (draft, confirmed), notes? (até 500) | único por (user_id, month) |
-| monthly_plan_items | user_id, monthly_plan_id, category_id, amount (>= 0) | único por (monthly_plan_id, category_id); o plano apagado remove os itens; só categorias de despesa |
+| monthly_plan_items | user_id, monthly_plan_id, category_id, amount (>= 0), carryover (DECIMAL(15,2), >= 0, padrão 0) | único por (monthly_plan_id, category_id); o plano apagado remove os itens; só categorias de despesa; `carryover` é a sobra do mês anterior digitada pelo usuário, só em categoria de Gasto (Reserva fica sempre 0) |
 | fixed_expenses | user_id, name (até 120), category_id, amount (> 0), due_day (1 a 31), start_month (dia 1), end_month? (dia 1), bank_id, payment_method_id, card_id?, notes? (até 500), archived_at? | categoria de gasto ativa; banco e forma obrigatórios; o mês atual gera a pendente ao criar, editar ou arquivar, e também na entrada do mês; meses futuros só quando o plano está confirmado |
 | installments | user_id, name (até 120), category_id, total_amount (> 0), installments_count (2 a 120), first_date, bank_id, payment_method_id, card_id?, notes? (até 500), archived_at? | a parcela n cai no mês da primeira data mais n − 1 meses; o resto dos centavos fica na última; a geração segue a mesma regra híbrida dos fixos |
 | generated_skips | user_id, fixed_expense_id?, installment_id?, installment_number?, generated_for (dia 1) | exatamente um dos dois vínculos; únicos parciais como em `transactions`; apagar o fixo ou o parcelado apaga os skips em cascata; a geração (automática e na confirmação) não recria o mês pulado |
@@ -88,7 +88,7 @@ Campos com `?` são opcionais.
 
 ## Valores derivados (nunca guardados)
 
-Gasto do mês por categoria, porcentagem usada, o que resta, totais do planejamento (renda, planejado, sobra a alocar, comprometido e o comprometido de cada categoria), faturas dos cartões, valor atual das metas e total do patrimônio. Todos calculados no backend, em Services, a partir das tabelas acima. O comprometido de cada categoria soma os fixos ativos naquele mês e a parcela que cai nele; não é uma coluna gravada. O planejamento fica em `PlanningService`, `SpendingService`, `FixedExpenseService`, `InstallmentService`, `InstallmentCalculator` e `PlanGenerator`.
+Gasto do mês por categoria, disponível (valor do mês + sobra do mês anterior), porcentagem usada e o que resta (os dois sobre o disponível), sugestão da sobra (o "Resta" positivo do mês imediatamente anterior, nunca gravada), totais do planejamento (renda, planejado, sobra a alocar, sobras trazidas, comprometido e o comprometido de cada categoria; renda, planejado, sobra a alocar e % comprometido não usam a sobra), faturas dos cartões, valor atual das metas e total do patrimônio. Todos calculados no backend, em Services, a partir das tabelas acima. O comprometido de cada categoria soma os fixos ativos naquele mês e a parcela que cai nele; não é uma coluna gravada. O planejamento fica em `PlanningService`, `SpendingService`, `FixedExpenseService`, `InstallmentService`, `InstallmentCalculator` e `PlanGenerator`.
 
 ## Patrimônio
 

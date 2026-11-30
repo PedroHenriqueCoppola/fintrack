@@ -102,6 +102,13 @@
     color: var(--color-negative-text);
 }
 
+.plan-carried {
+    margin: 0 0 1.4rem;
+    color: var(--color-text-muted);
+    font-size: 1.25rem;
+    font-weight: 500;
+}
+
 .plan-lead {
     margin-bottom: 1.4rem;
     font-size: 1.4rem;
@@ -180,6 +187,88 @@
     width: 14rem;
 }
 
+/*
+ * Spending table: every cell is top-aligned and its main content sits on one
+ * shared line as tall as the amount field. Notes go in a slot below that line
+ * (--plan-note). The top padding equals the bottom padding plus that slot, so
+ * the main line stays centred in every row, with or without a note.
+ */
+.plan-table--spending {
+    --plan-line: 4.3rem;
+    --plan-note: 2rem;
+}
+
+.plan-table--spending td {
+    padding: calc(0.4rem + var(--plan-note)) 1rem 0.4rem;
+    vertical-align: top;
+}
+
+.plan-table--spending .plan-cat,
+.plan-table--spending .plan-line,
+.plan-table--spending .plan-stack__value,
+.plan-table--spending .usage__main {
+    min-height: var(--plan-line);
+}
+
+.plan-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.plan-table--spending .form-field {
+    gap: 0;
+}
+
+.plan-table--spending .usage {
+    gap: 0;
+}
+
+.plan-table--spending .form-field__error,
+.plan-table--spending .usage__near,
+.plan-table--spending .plan-stack__note {
+    margin-top: 0.4rem;
+    line-height: 1.6rem;
+}
+
+/* An error under the field takes the note slot of the empty hint. */
+.plan-table--spending .form-field--error + .plan-carry-hint:empty {
+    display: none;
+}
+
+.plan-carry-hint {
+    display: block;
+    height: 1.6rem;
+    margin-top: 0.4rem;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.6rem;
+    white-space: nowrap;
+}
+
+.plan-carry-hint--text {
+    color: var(--color-text-muted);
+}
+
+.plan-bring {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-chip-text);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--transition);
+}
+
+.plan-bring:hover:not(:disabled) {
+    color: var(--color-text);
+    text-decoration: underline;
+}
+
 .plan-stack {
     display: inline-flex;
     flex-direction: column;
@@ -191,7 +280,6 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    min-height: 2.4rem;
 }
 
 .plan-stack__note {
