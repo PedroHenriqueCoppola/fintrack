@@ -187,9 +187,57 @@
     width: 14rem;
 }
 
+/*
+ * Spending table: every cell is top-aligned and its main content sits on one
+ * shared line as tall as the amount field. Notes go in a slot below that line
+ * (--plan-note). The top padding equals the bottom padding plus that slot, so
+ * the main line stays centred in every row, with or without a note.
+ */
+.plan-table--spending {
+    --plan-line: 4.3rem;
+    --plan-note: 2rem;
+}
+
+.plan-table--spending td {
+    padding: calc(0.4rem + var(--plan-note)) 1rem 0.4rem;
+    vertical-align: top;
+}
+
+.plan-table--spending .plan-cat,
+.plan-table--spending .plan-line,
+.plan-table--spending .plan-stack__value,
+.plan-table--spending .usage__main {
+    min-height: var(--plan-line);
+}
+
+.plan-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.plan-table--spending .form-field {
+    gap: 0;
+}
+
+.plan-table--spending .usage {
+    gap: 0;
+}
+
+.plan-table--spending .form-field__error,
+.plan-table--spending .usage__near,
+.plan-table--spending .plan-stack__note {
+    margin-top: 0.4rem;
+    line-height: 1.6rem;
+}
+
+/* An error under the field takes the note slot of the empty hint. */
+.plan-table--spending .form-field--error + .plan-carry-hint:empty {
+    display: none;
+}
+
 .plan-carry-hint {
     display: block;
-    max-width: 12rem;
     height: 1.6rem;
     margin-top: 0.4rem;
     font-size: 1.25rem;
@@ -199,25 +247,11 @@
 }
 
 .plan-carry-hint--text {
-    display: flex;
-    gap: 0.4rem;
     color: var(--color-text-muted);
-}
-
-.plan-carry-hint__label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.plan-carry-hint__value {
-    flex-shrink: 0;
 }
 
 .plan-bring {
     display: block;
-    max-width: 100%;
-    overflow: hidden;
     padding: 0;
     border: 0;
     border-radius: var(--radius-sm);
@@ -225,7 +259,6 @@
     color: var(--color-chip-text);
     font: inherit;
     text-align: left;
-    text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
     transition: color var(--transition);
@@ -247,7 +280,6 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    min-height: 2.4rem;
 }
 
 .plan-stack__note {

@@ -120,16 +120,18 @@ function CarryoverHint({ row, value, source, onBring }) {
     const untilToday = source.in_progress ? ' até hoje' : '';
 
     if (isZero(value)) {
+        const full = `Trazer ${amount} que restaram em ${source.name}${untilToday} para ${row.name}`;
+
         return (
             <span className="plan-carry-hint">
                 <button
                     type="button"
                     className="plan-bring"
                     onClick={onBring}
-                    title={`Trazer ${amount}${untilToday}`}
-                    aria-label={`Trazer ${amount} que restaram em ${source.name}${untilToday} para ${row.name}`}
+                    title={full}
+                    aria-label={full}
                 >
-                    {`Trazer ${amount}${untilToday}`}
+                    {`Trazer ${amount}`}
                 </button>
             </span>
         );
@@ -139,12 +141,12 @@ function CarryoverHint({ row, value, source, onBring }) {
         return <span className="plan-carry-hint" />;
     }
 
-    const label = `Resta de ${source.name}${untilToday}:`;
+    const full = `Resta de ${source.name}${untilToday}: ${amount}`;
 
     return (
-        <span className="plan-carry-hint plan-carry-hint--text" title={`${label} ${amount}`}>
-            <span className="plan-carry-hint__label">{label}</span>
-            <span className="plan-carry-hint__value">{amount}</span>
+        <span className="plan-carry-hint plan-carry-hint--text" title={full}>
+            <span aria-hidden="true">{`Sobrou ${amount}`}</span>
+            <span className="visually-hidden">{full}</span>
         </span>
     );
 }
@@ -402,7 +404,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                         </div>
                     </div>
                     <div className="plan-table-wrap" tabIndex={0} role="region" aria-label="Categorias de gasto">
-                        <table className="plan-table">
+                        <table className="plan-table plan-table--spending">
                             <thead>
                                 <tr>
                                     <th>Categoria</th>
@@ -472,7 +474,9 @@ export default function PlanMonth({ month, plan, navigation }) {
                                                     onBring={() => bringCarryovers([row.category_id])}
                                                 />
                                             </td>
-                                            <td className="is-right"><MoneyText value={row.spent} /></td>
+                                            <td className="is-right">
+                                                <span className="plan-line"><MoneyText value={row.spent} /></span>
+                                            </td>
                                             <td className="is-right">
                                                 <StackValue note={row.committed_over ? 'Passa do valor do mês' : ''}>
                                                     <MoneyText value={row.committed} />
@@ -492,7 +496,7 @@ export default function PlanMonth({ month, plan, navigation }) {
                                                 )}
                                             </td>
                                             <td className="is-right">
-                                                <MoneyText value={row.remaining} />
+                                                <span className="plan-line"><MoneyText value={row.remaining} /></span>
                                             </td>
                                         </tr>
                                     );
