@@ -16,24 +16,33 @@ use DateTimeImmutable;
  * banking holidays. The real closing can fall in the month before or after
  * the key; the invoice keeps the key's name.
  *
+ * A closing or due date typed by hand for one invoice (card_invoice_dates)
+ * replaces the rule date of that invoice only.
+ *
  * A purchase on date D belongs to the invoice whose real closing date is the
  * first closing strictly after D. A purchase on the closing day itself
  * belongs to the next invoice.
  */
 class CardInvoiceCalculator
 {
+    /**
+     * @param  array<string, array{closing: ?string, due: ?string}>  $adjusted  dates typed by hand, by YYYY-MM
+     */
     public function __construct(
         private int $closingDay,
         private ?int $dueDay = null,
         private ?string $asOf = null,
         private string $closingRule = 'fixed',
         private string $dueRule = 'fixed',
+        private array $adjusted = [],
     ) {}
 
     /**
      * The only way the app builds a calculator for a card.
+     *
+     * @param  array<string, array{closing: ?string, due: ?string}>  $adjusted  dates typed by hand, by YYYY-MM
      */
-    public static function forCard(Card $card, ?string $asOf = null): self
+    public static function forCard(Card $card, ?string $asOf = null, array $adjusted = []): self
     {
         return new self(
             (int) $card->closing_day,
@@ -41,6 +50,7 @@ class CardInvoiceCalculator
             $asOf,
             (string) ($card->closing_rule ?? 'fixed'),
             (string) ($card->due_rule ?? 'fixed'),
+            $adjusted,
         );
     }
 
@@ -50,34 +60,57 @@ class CardInvoiceCalculator
     }
 
     /**
-     * Real closing date of the invoice named $year-$month.
+     * Real closing date of the invoice named $year-$month: the date typed by
+     * hand for that invoice, or the rule date.
      */
     public function closingDateFor(int $year, int $month): string
+    {
+        $key = sprintf('%04d-%02d', $year, $month);
+
+        return $this->adjusted[$key]['closing'] ?? $this->ruleClosingDateFor($year, $month);
+    }
+
+    /**
+     * Closing date the card's rule gives, ignoring any date typed by hand.
+     */
+    public function ruleClosingDateFor(int $year, int $month): string
     {
         return $this->applyRule($this->clamped($year, $month, $this->closingDay), $this->closingRule);
     }
 
     /**
+     * @return array{closing: bool, due: bool}
+     */
+    public function adjustedFor(string $key): array
+    {
+        return [
+            'closing' => isset($this->adjusted[$key]['closing']),
+            'due' => isset($this->adjusted[$key]['due']),
+        ];
+    }
+
+    /**
      * YYYY-MM of the invoice that contains this purchase date.
      *
-     * Real closings are strictly increasing, and a rule moves a date by a
-     * few days at most, so the answer is the first of the previous month,
-     * this month or the next two whose closing is after the date.
+     * Real closings are strictly increasing, but the rule and the dates typed
+     * by hand can put a closing in a neighbouring month, so the search walks
+     * back while the previous invoice still closes after the date, then
+     * forward while this one closes on or before it.
      */
     public function invoiceKeyFor(string $date): string
     {
-        $year = (int) substr($date, 0, 4);
-        $month = (int) substr($date, 5, 2);
+        $key = substr($date, 0, 7);
+        $guard = 0;
 
-        for ($delta = -1; $delta <= 2; $delta++) {
-            $key = $this->shift($year, $month, $delta);
-
-            if ($date < $this->closingDateFor((int) substr($key, 0, 4), (int) substr($key, 5, 2))) {
-                return $key;
-            }
+        while ($guard++ < 24 && $date < $this->closingForKey($this->shiftKey($key, -1))) {
+            $key = $this->shiftKey($key, -1);
         }
 
-        return $this->shift($year, $month, 3);
+        while ($guard++ < 48 && $date >= $this->closingForKey($key)) {
+            $key = $this->shiftKey($key, 1);
+        }
+
+        return $key;
     }
 
     /**
@@ -104,6 +137,7 @@ class CardInvoiceCalculator
 
     /**
      * Due date of the invoice, or null when the card has no due day.
+     * A due date typed by hand for the invoice wins over everything below.
      *
      * The due month comes from the rule dates: the due day in the key's month
      * when it is after the closing day there, otherwise in the next month.
@@ -112,6 +146,23 @@ class CardInvoiceCalculator
      * closing (the next business day when the due rule is not "fixed").
      */
     public function dueDateFor(string $key): ?string
+    {
+        if (isset($this->adjusted[$key]['due'])) {
+            return $this->adjusted[$key]['due'];
+        }
+
+        return $this->dueAfter($key, $this->closingForKey($key));
+    }
+
+    /**
+     * Due date the card's rule gives, ignoring any date typed by hand.
+     */
+    public function ruleDueDateFor(string $key): ?string
+    {
+        return $this->dueAfter($key, $this->ruleClosingDateFor((int) substr($key, 0, 4), (int) substr($key, 5, 2)));
+    }
+
+    private function dueAfter(string $key, string $closing): ?string
     {
         if ($this->dueDay === null) {
             return null;
@@ -128,7 +179,6 @@ class CardInvoiceCalculator
         }
 
         $due = $this->applyRule($ruleDue, $this->dueRule);
-        $closing = $this->closingDateFor($year, $month);
 
         if ($due > $closing) {
             return $due;
@@ -156,6 +206,16 @@ class CardInvoiceCalculator
     public function openKey(): string
     {
         return $this->invoiceKeyFor($this->today());
+    }
+
+    private function closingForKey(string $key): string
+    {
+        return $this->closingDateFor((int) substr($key, 0, 4), (int) substr($key, 5, 2));
+    }
+
+    private function shiftKey(string $key, int $delta): string
+    {
+        return $this->shift((int) substr($key, 0, 4), (int) substr($key, 5, 2), $delta);
     }
 
     private function applyRule(string $date, string $rule): string

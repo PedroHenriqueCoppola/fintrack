@@ -7,7 +7,10 @@ use Illuminate\Validation\ValidationException;
 
 class CardService
 {
-    public function __construct(private UniqueActiveName $names) {}
+    public function __construct(
+        private UniqueActiveName $names,
+        private CardInvoiceService $invoices,
+    ) {}
 
     public function create(array $data): Card
     {
@@ -56,6 +59,15 @@ class CardService
         $card->due_day = $data['due_day'] ?? null;
         $card->due_rule = $data['due_rule'] ?? 'fixed';
         $card->color = $data['color'] ?? null;
+
+        if ($card->isDirty(['closing_day', 'closing_rule', 'due_day', 'due_rule'])) {
+            $conflict = $this->invoices->ruleConflict($card);
+
+            if ($conflict !== null) {
+                throw ValidationException::withMessages(['closing_day' => $conflict]);
+            }
+        }
+
         $card->save();
 
         return $card;

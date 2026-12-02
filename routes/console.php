@@ -30,6 +30,7 @@ Artisan::command('fintrack:demo {--force : Recreate the demo account even in pro
     $this->line('Fechamentos: '.$summary['closings']);
     $this->line('Planos: '.$summary['plans']);
     $this->line('Faturas pagas: '.$summary['invoices']);
+    $this->line('Faturas com datas ajustadas: '.$summary['invoice_dates']);
     $this->line('Tags: '.$summary['tags'].' em '.$summary['tagged'].' transações');
     $this->line('Filtros salvos: '.$summary['filters']);
     $this->newLine();

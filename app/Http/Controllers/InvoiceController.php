@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AdjustInvoiceDatesRequest;
 use App\Http\Requests\InvoicePreviewRequest;
 use App\Http\Requests\PayInvoiceRequest;
 use App\Http\Requests\UnpayInvoiceRequest;
@@ -67,6 +68,33 @@ class InvoiceController extends Controller
         $data = $request->validated();
         $card = $invoices->ownedActiveCard((int) $data['card_id']);
         $invoices->unpay($card, $data['closing_month']);
+
+        return redirect()->route('invoices', [
+            'card' => $card->id,
+            'invoice' => substr($data['closing_month'], 0, 7),
+        ]);
+    }
+
+    public function adjustDates(AdjustInvoiceDatesRequest $request, CardInvoiceService $invoices): RedirectResponse
+    {
+        $data = $request->validated();
+        $card = $invoices->ownedActiveCard((int) $data['card_id']);
+        $invoices->adjustDates($card, $data['closing_month'], $data['closing_date'], $data['due_date'] ?? null);
+
+        return redirect()->route('invoices', [
+            'card' => $card->id,
+            'invoice' => substr($data['closing_month'], 0, 7),
+        ]);
+    }
+
+    /**
+     * Same fields as unpay: card_id and closing_month.
+     */
+    public function resetDates(UnpayInvoiceRequest $request, CardInvoiceService $invoices): RedirectResponse
+    {
+        $data = $request->validated();
+        $card = $invoices->ownedActiveCard((int) $data['card_id']);
+        $invoices->resetDates($card, $data['closing_month']);
 
         return redirect()->route('invoices', [
             'card' => $card->id,

@@ -61,6 +61,8 @@ Route::middleware(['auth', 'inertia.encrypt', SyncCurrentPendings::class])->grou
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices');
     Route::post('/invoices/pay', [InvoiceController::class, 'pay'])->name('invoices.pay');
     Route::delete('/invoices/pay', [InvoiceController::class, 'unpay'])->name('invoices.unpay');
+    Route::put('/invoices/dates', [InvoiceController::class, 'adjustDates'])->name('invoices.dates.update');
+    Route::delete('/invoices/dates', [InvoiceController::class, 'resetDates'])->name('invoices.dates.destroy');
     Route::get('/cards/{card}/invoice-preview', [InvoiceController::class, 'preview'])->name('cards.invoice-preview')->whereNumber('card');
 
     Route::post('/transactions', [TransactionController::class, 'store'])->name('transactions.store');

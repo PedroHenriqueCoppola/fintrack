@@ -26,6 +26,7 @@ use App\Services\ReserveBalanceService;
 use App\Services\SavedFilterService;
 use App\Services\TagService;
 use App\Services\TransactionService;
+use App\Support\BusinessCalendar;
 use App\Support\Money;
 use App\Support\Month;
 use Faker\Factory;
@@ -123,6 +124,7 @@ class DemoUserSeeder extends Seeder
             $this->plans($income);
             $this->varyEnergy($fixed['energy'], [Month::shift($this->currentKey, 1)]);
             $paidInvoices = $this->payInvoices($catalog);
+            $this->adjustInvoiceDates($catalog);
             $this->closings();
             $this->filters();
             $this->assertReserves();
@@ -158,6 +160,7 @@ class DemoUserSeeder extends Seeder
             'transactions',
             'generated_skips',
             'card_invoice_payments',
+            'card_invoice_dates',
             'monthly_plan_items',
             'monthly_plans',
             'fixed_expenses',
@@ -859,6 +862,28 @@ class DemoUserSeeder extends Seeder
         return $paid;
     }
 
+    /**
+     * The Itaú open invoice shows "Ajustar datas" in use: the bank moved the
+     * due date one business day later than the card's rule.
+     *
+     * @param  array{itauCard: Card}  $catalog
+     */
+    private function adjustInvoiceDates(array $catalog): void
+    {
+        $card = $catalog['itauCard'];
+        $calculator = $this->calculator($card);
+        $open = $calculator->openKey();
+        $due = $calculator->dueDateFor($open);
+
+        if ($due === null) {
+            return;
+        }
+
+        $later = BusinessCalendar::nextBusinessDay(Carbon::parse($due)->addDay()->toDateString());
+        $closing = $calculator->periodFor($open)['closing'];
+        $this->invoices->adjustDates($card, Month::start($open), $closing, $later);
+    }
+
     private function closings(): void
     {
         foreach (self::WEALTH as $index => $cents) {
@@ -932,6 +957,7 @@ class DemoUserSeeder extends Seeder
             'closings' => DB::table('net_worth_closings')->where('user_id', $id)->count(),
             'plans' => DB::table('monthly_plans')->where('user_id', $id)->count(),
             'invoices' => $paidInvoices,
+            'invoice_dates' => DB::table('card_invoice_dates')->where('user_id', $id)->count(),
             'tags' => DB::table('tags')->where('user_id', $id)->count(),
             'tagged' => Transaction::query()->whereHas('tags')->count(),
             'filters' => DB::table('saved_filters')->where('user_id', $id)->count(),

@@ -135,6 +135,78 @@ function PayModal({ cardId, invoice, onClose }) {
     );
 }
 
+function DatesModal({ cardId, invoice, onClose }) {
+    const dates = invoice.dates;
+    const form = useForm({
+        card_id: cardId,
+        closing_month: `${invoice.key}-01`,
+        closing_date: formatDate(dates.closing),
+        due_date: formatDate(dates.due),
+    });
+    const setField = useFieldSetter(form);
+    const rule = dates.rule_due
+        ? `Pela regra do cartão, fecha em ${shortDate(dates.rule_closing)} e vence em ${shortDate(dates.rule_due)}.`
+        : `Pela regra do cartão, fecha em ${shortDate(dates.rule_closing)}.`;
+
+    function toIso(value) {
+        const parsed = parseBrDate(value);
+
+        return parsed ? isoFromDate(parsed) : value;
+    }
+
+    function submit(event) {
+        event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            closing_date: toIso(data.closing_date),
+            due_date: data.due_date ? toIso(data.due_date) : null,
+        }));
+        form.put('/invoices/dates', {
+            preserveScroll: true,
+            onSuccess: () => onClose(),
+        });
+    }
+
+    return (
+        <Modal
+            open
+            title={`Ajustar datas da ${invoice.title.charAt(0).toLowerCase()}${invoice.title.slice(1)}`}
+            onClose={onClose}
+            footer={(
+                <>
+                    <Button variant="secondary" onClick={onClose} disabled={form.processing}>Cancelar</Button>
+                    <Button type="submit" form="invoice-dates-form" disabled={form.processing}>
+                        {form.processing ? 'Salvando…' : 'Salvar'}
+                    </Button>
+                </>
+            )}
+        >
+            <form id="invoice-dates-form" className="invoice-pay-form" noValidate onSubmit={submit}>
+                <p className="invoice-pay-form__lead">
+                    {rule} Corrija só o que o banco mudou nesta fatura. Mudar o fechamento pode levar compras para a fatura vizinha.
+                </p>
+                <DatePicker
+                    label="Data do fechamento"
+                    value={form.data.closing_date}
+                    min={dates.closing_min}
+                    max={dates.closing_max}
+                    error={form.errors.closing_date}
+                    onChange={(value) => setField('closing_date', value)}
+                />
+                <DatePicker
+                    label={dates.rule_due ? 'Data do vencimento' : 'Data do vencimento (opcional)'}
+                    value={form.data.due_date}
+                    error={form.errors.due_date}
+                    onChange={(value) => setField('due_date', value)}
+                />
+                {form.errors.closing_month ? (
+                    <p className="form-field__error" role="alert">{form.errors.closing_month}</p>
+                ) : null}
+            </form>
+        </Modal>
+    );
+}
+
 export default function Index({
     cards = [],
     selectedId = null,
@@ -147,6 +219,9 @@ export default function Index({
     const [paying, setPaying] = useState(false);
     const [confirmUnpay, setConfirmUnpay] = useState(false);
     const [unpaying, setUnpaying] = useState(false);
+    const [adjusting, setAdjusting] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
+    const [resetting, setResetting] = useState(false);
     const hasLines = (invoice?.groups ?? []).some((group) => (group.transactions ?? []).length > 0);
 
     function openInvoice(key) {
@@ -171,6 +246,25 @@ export default function Index({
             preserveScroll: true,
             onSuccess: () => setConfirmUnpay(false),
             onFinish: () => setUnpaying(false),
+        });
+    }
+
+    function resetDates() {
+        if (!invoice || !selectedId) {
+            return;
+        }
+
+        setResetting(true);
+        router.delete('/invoices/dates', {
+            data: {
+                card_id: selectedId,
+                closing_month: `${invoice.key}-01`,
+            },
+            preserveScroll: true,
+            onFinish: () => {
+                setResetting(false);
+                setConfirmReset(false);
+            },
         });
     }
 
@@ -238,7 +332,31 @@ export default function Index({
                                             nextLabel="Próxima fatura"
                                         />
                                     </div>
-                                    <p className="invoice-cycle">{invoice.cycle_label}</p>
+                                    <div className="invoice-cycle-row">
+                                        <div className="invoice-cycle-row__text">
+                                            <p className="invoice-cycle">{invoice.cycle_label}</p>
+                                            {invoice.dates?.adjusted ? (
+                                                <p className="invoice-cycle invoice-cycle--note">
+                                                    <Chip tone="neutral">Datas ajustadas</Chip>
+                                                    <span>{invoice.dates.rule_note}</span>
+                                                </p>
+                                            ) : null}
+                                            {invoice.dates && !invoice.dates.adjustable ? (
+                                                <p className="invoice-cycle invoice-cycle--note">Desmarque o pagamento para ajustar as datas.</p>
+                                            ) : null}
+                                        </div>
+                                        {invoice.dates?.adjustable ? (
+                                            <div className="invoice-cycle-row__actions">
+                                                {invoice.dates.adjusted ? (
+                                                    <Button variant="quiet" onClick={() => setConfirmReset(true)}>Voltar à regra</Button>
+                                                ) : null}
+                                                <Button variant="secondary" onClick={() => setAdjusting(true)}>Ajustar datas</Button>
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                    {pageErrors.closing_month && !paying && !adjusting ? (
+                                        <p className="form-field__error invoice-cycle-error" role="alert">{pageErrors.closing_month}</p>
+                                    ) : null}
                                     {hasLines ? (
                                         <div className="invoice-table-wrap" tabIndex={0} role="region" aria-label="Lançamentos da fatura">
                                             <table className="invoice-table">
@@ -294,9 +412,6 @@ export default function Index({
                                         {invoice.situation === 'open' ? (
                                             <p className="invoice-total__note invoice-total__note--center">Disponível depois do fechamento</p>
                                         ) : null}
-                                        {pageErrors.closing_month && !paying ? (
-                                            <p className="form-field__error" role="alert">{pageErrors.closing_month}</p>
-                                        ) : null}
                                     </Card>
                                     <Card>
                                         <h2 className="invoice-history__title">Faturas anteriores</h2>
@@ -338,6 +453,19 @@ export default function Index({
             {paying && invoice ? (
                 <PayModal cardId={selectedId} invoice={invoice} onClose={() => setPaying(false)} />
             ) : null}
+            {adjusting && invoice?.dates ? (
+                <DatesModal cardId={selectedId} invoice={invoice} onClose={() => setAdjusting(false)} />
+            ) : null}
+            <ConfirmDialog
+                open={confirmReset}
+                title="Voltar à regra?"
+                message={invoice?.dates ? `${invoice.title} volta às datas da regra do cartão (${invoice.dates.rule_note?.replace('Pela regra: ', '') ?? ''}). As compras podem mudar de fatura.` : ''}
+                confirmLabel="Voltar à regra"
+                busyLabel="Voltando…"
+                busy={resetting}
+                onCancel={() => setConfirmReset(false)}
+                onConfirm={resetDates}
+            />
             <ConfirmDialog
                 open={confirmUnpay}
                 title="Desmarcar pagamento?"

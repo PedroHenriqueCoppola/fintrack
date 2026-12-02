@@ -14,7 +14,7 @@ A personal finance web app for daily use: transactions, credit card invoices, mo
 
 **Analysis.** Transactions grouped by day, with the totals for the period. Filters for text, category, bank, payment method, tags and amount stay in the address, and a filter can be saved and opened again later.
 
-**Invoices.** Each card has its own closing day and due day, each one fixed or moved to the next or previous business day (national bank holidays included). Posted purchases and forecast ones sit on the invoice named after the month it closes. A closed invoice can be marked paid; that mark does not create a new expense.
+**Invoices.** Each card has its own closing day and due day, each one fixed or moved to the next or previous business day (national bank holidays included). Posted purchases and forecast ones sit on the invoice named after the month it closes. When the bank picks a different date for one invoice, its closing and due dates can be adjusted by hand and reset to the rule later. A closed invoice can be marked paid; that mark does not create a new expense.
 
 **Planning.** Set the income you expect and an amount for each category. What was left in a spending category last month can be carried over by hand, with a button that suggests last month's remainder. The month shows what was spent, what is already committed, and what is left to assign. Fixed bills and installments generate their own pending rows.
 

@@ -135,6 +135,7 @@ Página própria, entre Análise e Planejamento.
 - Lista das transações da fatura, agrupadas em Lançado e Previsto; clicar numa linha abre a edição da transação.
 - Navegação entre faturas (anterior e próxima) e histórico de faturas anteriores com o total e a situação.
 - **Marcar como paga:** só depois do fechamento, com a data do pagamento. Só registra a marca; não cria despesa, não mexe nas transações e os Pendentes continuam Pendentes. Dá para desfazer a marca.
+- **Ajustar datas (módulo 13):** corrige à mão o fechamento e o vencimento de uma fatura quando a regra do cartão não bate com o banco. "Voltar à regra" desfaz.
 - A fatura leva o nome do mês do fechamento (fatura de novembro fecha em novembro). Quando a regra de dia útil empurra o fechamento para o mês vizinho, o nome continua o do mês da regra e a tela mostra a data real ("Fatura de outubro · Fecha em 03/11"); veja o módulo 13.
 
 ### Planejamento
@@ -198,6 +199,7 @@ Cada entidade abaixo tem um dono (o usuário), datas de criação e atualizaçã
 | Categoria | nome, aplicável a (Despesa ou Receita), natureza (Gasto ou Reserva, só para Despesa) | ícone, cor |
 | Cartão | nome, banco, dia de fechamento, regra do fechamento fora de dia útil (padrão Dia fixo), regra do vencimento fora de dia útil (padrão Dia fixo) | dia de vencimento, cor |
 | Pagamento de fatura | cartão, mês do fechamento, data do pagamento | |
+| Datas ajustadas da fatura | cartão, mês da fatura | data do fechamento, data do vencimento (a que ficar vazia segue a regra) |
 | Forma de pagamento | nome | exige cartão |
 | Planejamento do mês | mês, renda esperada, valor do mês por categoria de Despesa (Gasto e Reserva), estado (Rascunho ou Confirmado) | observação, sobra do mês anterior por categoria de Gasto (padrão 0) |
 | Gasto fixo | nome, categoria, valor padrão, mês de início | mês de fim, forma de pagamento, observação |
@@ -439,5 +441,10 @@ Todos os pontos da revisão foram respondidos pelo autor; não há pendências a
 - **Vencimento:** o mês do vencimento sai dos dias do cartão (mesmo mês se o dia de vencimento é maior que o de fechamento, senão o mês seguinte); depois aplica-se a regra do vencimento. O vencimento real fica sempre depois do fechamento real: se a regra o deixaria no mesmo dia ou antes (fecha 25 e vence 26 em abril/2026, os dois num fim de semana), ele vira o dia seguinte ao fechamento, ou o próximo dia útil quando a regra do vencimento não é "Dia fixo".
 - **Mudar a regra recalcula todas as faturas do cartão,** como já acontecia ao mudar o dia. Não há congelamento do passado: o sistema ainda não tem histórico real. Pode ser revisto quando houver.
 - **Textos:** o Gerenciar mostra "fecha dia 25 (próximo dia útil) · vence dia 5 (próximo dia útil)"; a dica do cartão no seletor mostra "Fecha dia 25 (próximo dia útil)". Com "Dia fixo", o texto é o de antes.
-- **Ajuste manual por fatura (entrega 2, ainda não implementado):** corrigir à mão o fechamento e o vencimento de uma fatura específica quando a regra não reproduz o banco ("Ajustar datas" e "Voltar à regra" na Faturas). Fatura paga só pode ser ajustada depois de desmarcar o pagamento.
+- **Ajuste manual por fatura:** a regra sugere, o usuário corrige. Na Faturas, "Ajustar datas" abre um modal com as datas reais da fatura já preenchidas e a frase com as datas da regra; o usuário muda o fechamento, o vencimento ou os dois. A fatura ajustada mostra o selo "Datas ajustadas" e "Pela regra: fecha em 26/10 · vence em 05/11", e o botão "Voltar à regra" (com confirmação) apaga o ajuste. Vale só para aquela fatura; as outras continuam na regra.
+  - **Validação:** o fechamento fica depois do fechamento da fatura anterior e antes do fechamento da seguinte; o vencimento, se informado, fica depois do fechamento. Vencimento vazio segue a regra. Data igual à da regra não é guardada como ajuste; com as duas iguais à regra, o ajuste some.
+  - **Fatura paga:** só pode ser ajustada depois de desmarcar o pagamento ("Desmarque o pagamento antes de ajustar as datas."). Mudar o fechamento (ou voltá-lo à regra) também é bloqueado quando a fatura **seguinte** está paga, porque compras entrariam ou sairiam dela; mudar só o vencimento é aceito.
+  - **Voltar à regra** é recusado quando a data da regra ficaria fora de ordem com uma fatura vizinha ajustada; o usuário ajusta aquela antes.
+  - **Mudar o dia ou a regra do cartão** mantém os ajustes, mas é recusado se algum deles ficaria fora de ordem com a nova regra (a mensagem diz qual fatura voltar à regra).
+  - **Excluir o cartão** (só possível sem uso) apaga junto os ajustes, que não contam como uso.
 - **Fora:** N-ésimo dia útil do mês e fechamento N dias antes do vencimento. A mesma regra no "Dia do vencimento" dos fixos do Planejamento fica para outra tarefa.
