@@ -5,7 +5,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    padding: 5vh 1.6rem;
+    padding: 7rem 1.6rem 2.4rem;
     overflow: hidden;
     background: var(--color-overlay);
     animation: modal-fade 0.2s ease;
@@ -16,8 +16,7 @@
     display: flex;
     flex-direction: column;
     width: min(56rem, 92vw);
-    max-height: 90vh;
-    margin-bottom: 2.4rem;
+    max-height: 100%;
     padding: 2.6rem;
     overflow: hidden;
     background: var(--color-modal);
@@ -57,8 +56,13 @@
     padding: 0;
 }
 
+/* The scrolling area clips whatever is drawn outside its box, so it keeps
+   0.6rem of room for focus rings and selection rings, and gives the same
+   amount back through negative margins: the content stays in place. */
 .modal__body {
-    margin-top: 1.8rem;
+    margin: 1.2rem -0.6rem -0.6rem;
+    padding: 0.6rem;
+    scroll-padding-block: 0.6rem;
     overflow: auto;
     color: var(--color-text);
     font-size: 1.4rem;

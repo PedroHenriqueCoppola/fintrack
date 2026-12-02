@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Card;
 use App\Rules\PlainText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,9 @@ class CardRequest extends FormRequest
                 }),
             ],
             'closing_day' => ['required', 'integer', 'between:1,31'],
+            'closing_rule' => ['required', 'string', Rule::in(array_keys(Card::DAY_RULES))],
             'due_day' => ['nullable', 'integer', 'between:1,31'],
+            'due_rule' => ['required', 'string', Rule::in(array_keys(Card::DAY_RULES))],
             'color' => ['nullable', 'string', Rule::in(array_column(config('fintrack.colors'), 'value'))],
             'user_id' => ['missing'],
         ];
@@ -56,6 +59,12 @@ class CardRequest extends FormRequest
             'closing_day.required' => 'Informe o dia de fechamento.',
             'closing_day.integer' => 'O dia de fechamento deve estar entre 1 e 31.',
             'closing_day.between' => 'O dia de fechamento deve estar entre 1 e 31.',
+            'closing_rule.required' => 'Escolha a regra do fechamento.',
+            'closing_rule.string' => 'Escolha a regra do fechamento.',
+            'closing_rule.in' => 'Escolha a regra do fechamento.',
+            'due_rule.required' => 'Escolha a regra do vencimento.',
+            'due_rule.string' => 'Escolha a regra do vencimento.',
+            'due_rule.in' => 'Escolha a regra do vencimento.',
             'due_day.integer' => 'O dia de vencimento deve estar entre 1 e 31.',
             'due_day.between' => 'O dia de vencimento deve estar entre 1 e 31.',
             'color.string' => 'Escolha uma cor da lista.',

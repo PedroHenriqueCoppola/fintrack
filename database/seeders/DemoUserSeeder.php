@@ -206,14 +206,18 @@ class DemoUserSeeder extends Seeder
             'bank_id' => $nubank->id,
             'name' => 'Nubank Roxinho',
             'closing_day' => 3,
+            'closing_rule' => 'fixed',
             'due_day' => 10,
+            'due_rule' => 'fixed',
             'color' => $this->color('purple'),
         ]);
         $itauCard = $this->cards->create([
             'bank_id' => $itau->id,
             'name' => 'Itaú Click',
             'closing_day' => 25,
+            'closing_rule' => 'next_business_day',
             'due_day' => 5,
+            'due_rule' => 'next_business_day',
             'color' => $this->color('orange'),
         ]);
 
@@ -1081,7 +1085,7 @@ class DemoUserSeeder extends Seeder
 
     private function calculator(Card $card): CardInvoiceCalculator
     {
-        return new CardInvoiceCalculator((int) $card->closing_day, $card->due_day === null ? null : (int) $card->due_day);
+        return CardInvoiceCalculator::forCard($card);
     }
 
     /**

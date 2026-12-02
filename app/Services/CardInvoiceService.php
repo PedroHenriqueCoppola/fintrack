@@ -557,11 +557,7 @@ class CardInvoiceService
 
     private function calculator(Card $card): CardInvoiceCalculator
     {
-        return new CardInvoiceCalculator(
-            (int) $card->closing_day,
-            $card->due_day === null ? null : (int) $card->due_day,
-            $this->today(),
-        );
+        return CardInvoiceCalculator::forCard($card, $this->today());
     }
 
     /**

@@ -37,9 +37,7 @@ function bankDetail(item, options) {
 }
 
 function cardDetail(item) {
-    const due = item.due_day ? ` · vence dia ${item.due_day}` : '';
-
-    return `${item.bank_name} · fecha dia ${item.closing_day}${due}`;
+    return `${item.bank_name} · ${item.cycle_label}`;
 }
 
 function ManageTools({ query, onQueryChange, showArchived, onToggleArchived, allowArchive = true }) {

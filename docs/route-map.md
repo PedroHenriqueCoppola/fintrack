@@ -65,8 +65,8 @@ As páginas internas exigem login. Quem não está logado é enviado para `/logi
 | POST | `/manage/categories/{category}/archive` | `categories.archive` | Logado | Arquiva a categoria. Id de outro usuário responde 404 |
 | POST | `/manage/categories/{category}/restore` | `categories.restore` | Logado | Desarquiva a categoria. Nome repetido entre as ativas devolve erro de validação. Id de outro usuário responde 404 |
 | DELETE | `/manage/categories/{category}` | `categories.destroy` | Logado | Apaga a categoria só sem uso (transação, fixo, parcelado, item de plano ou meta). Com uso: "Esse cadastro está em uso e só pode ser arquivado." Tira `category_id` dos filtros salvos. Id de outro usuário responde 404 |
-| POST | `/manage/cards` | `cards.store` | Logado | Cria um cartão ligado a um banco ativo do usuário, com dia de fechamento de 1 a 31 |
-| PUT | `/manage/cards/{card}` | `cards.update` | Logado | Atualiza o cartão do usuário. Id de outro usuário responde 404 |
+| POST | `/manage/cards` | `cards.store` | Logado | Cria um cartão ligado a um banco ativo do usuário. Campos: `name`, `bank_id`, `closing_day` (1 a 31), `closing_rule` e `due_rule` (`fixed`, `next_business_day` ou `previous_business_day`; obrigatórios; inválido: "Escolha a regra do fechamento." / "Escolha a regra do vencimento."), `due_day` opcional (1 a 31) e `color` opcional |
+| PUT | `/manage/cards/{card}` | `cards.update` | Logado | Atualiza o cartão do usuário, com os mesmos campos do POST. Mudar o dia ou a regra recalcula todas as faturas do cartão. Id de outro usuário responde 404 |
 | POST | `/manage/cards/{card}/archive` | `cards.archive` | Logado | Arquiva o cartão. Id de outro usuário responde 404 |
 | POST | `/manage/cards/{card}/restore` | `cards.restore` | Logado | Desarquiva o cartão. Banco arquivado ou nome repetido no mesmo banco devolve erro de validação. Id de outro usuário responde 404 |
 | DELETE | `/manage/cards/{card}` | `cards.destroy` | Logado | Apaga o cartão só sem uso (transação, fixo, parcelado ou pagamento de fatura). Com uso: "Esse cadastro está em uso e só pode ser arquivado." Tira `card_id` dos filtros salvos. Id de outro usuário responde 404 |

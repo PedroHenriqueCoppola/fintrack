@@ -30,7 +30,8 @@ fintrack/
 │   │   ├── Resources/     moldam os dados enviados às páginas
 │   │   └── Middleware/
 │   ├── Models/
-│   └── Services/          regras de negócio (transações, planejamento, faturas, ...)
+│   ├── Services/          regras de negócio (transações, planejamento, faturas, ...)
+│   └── Support/           utilitários sem estado: Money, Month, BusinessCalendar, ...
 ├── database/
 │   ├── migrations/
 │   └── seeders/           inclui o usuário demo
@@ -66,7 +67,7 @@ As tabelas padrão do Laravel (`sessions`, `cache`, `jobs`, `password_reset_toke
 | users | name, email (único), password, remember_token, high_impact_percent (1 a 100, padrão 30) | login por sessão; a porcentagem não entra no preenchimento em massa, só muda pelo endpoint do planejamento |
 | banks | user_id, name, color?, archived_at? | |
 | categories | user_id, name, applies_to (expense, income), nature? (spending, reserve; só para expense), icon?, color?, initial_month?, archived_at? | o valor do mês fica em monthly_plan_items; o gasto do mês é calculado |
-| cards | user_id, bank_id, name, closing_day, due_day?, color?, archived_at? | faturas são derivadas das transações; o ciclo fica em `CardInvoiceCalculator` |
+| cards | user_id, bank_id, name, closing_day, closing_rule, due_day?, due_rule, color?, archived_at? | `closing_rule` e `due_rule`: `fixed` (padrão), `next_business_day` ou `previous_business_day`, com check no banco; faturas são derivadas das transações; o ciclo fica em `CardInvoiceCalculator` |
 | payment_methods | user_id, name, requires_card (bool), archived_at? | |
 | transactions | user_id, type (income, expense), status (paid, pending), amount (DECIMAL(15,2), sempre positivo), date, competence_date?, description (até 120), category_id, bank_id, payment_method_id, card_id?, notes? (até 500), fixed_expense_id?, installment_id?, installment_number?, generated_for? (dia 1) | chaves estrangeiras com restrict; índices em (user_id, date), (user_id, category_id), (user_id, bank_id), (user_id, status) e (user_id, generated_for); únicos parciais (fixed_expense_id, generated_for) e (installment_id, installment_number); nunca os dois vínculos ao mesmo tempo; sem archived_at; exclusão apaga a linha; `pending` não entra no gasto do planejamento; apagar uma pendente gerada grava `generated_skips` e a geração não a recria |
 | saved_filters | user_id, name (até 40), filters (json) | no máximo 20 por usuário; nome único por usuário sem diferenciar maiúsculas nem acentos, validado no serviço; o json só guarda chaves de filtro e ordenação que o servidor aceita, e o período só quando o usuário marca para guardar |
@@ -103,7 +104,7 @@ Gasto do mês por categoria, disponível (valor do mês + sobra do mês anterior
 
 O gráfico fica em `resources/js/components/EvolutionChart` e usa `recharts` 3.11.0 (com `react-is` 19.2.0), compatível com React 19 e Vite 8. Ele recebe pontos `{ label, value, caption, cents }` e desenha com as variáveis CSS do tema. O Dashboard reaproveita o componente.
 
-A fatura não é uma tabela. `CardInvoiceCalculator` (sem consulta ao banco) define o fechamento, o ciclo, o vencimento e a situação. `CardInvoiceService` soma as despesas do cartão com `Money` (bcmath): Paga entra em Lançado e Pendente em Previsto. Receita com cartão não entra. A página lê as despesas do cartão numa consulta e os pagamentos noutra; a lista da fatura aberta é uma terceira consulta, com categoria, banco e forma de pagamento. O resumo não faz uma consulta por fatura.
+A fatura não é uma tabela. `CardInvoiceCalculator` (sem consulta ao banco) define o fechamento, o ciclo, o vencimento e a situação. Ele só é criado por `CardInvoiceCalculator::forCard()` (service e seeder). A fatura é chamada pelo mês da regra; a data real aplica a regra de dia útil do cartão com `App\Support\BusinessCalendar` (feriados bancários nacionais, com os móveis calculados a partir da Páscoa pelo algoritmo de Meeus, guardados em memória por ano). Como o fechamento real pode cair no mês vizinho, a fatura de uma compra é a primeira, entre o mês anterior e os dois seguintes, cujo fechamento real é depois da data. O vencimento real é sempre depois do fechamento real. `CardInvoiceService` soma as despesas do cartão com `Money` (bcmath): Paga entra em Lançado e Pendente em Previsto. Receita com cartão não entra. A página lê as despesas do cartão numa consulta e os pagamentos noutra; a lista da fatura aberta é uma terceira consulta, com categoria, banco e forma de pagamento. O resumo não faz uma consulta por fatura.
 
 ## Pendentes do mês atual
 

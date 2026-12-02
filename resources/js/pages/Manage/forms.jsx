@@ -31,6 +31,13 @@ function iconOptions(icons) {
     ];
 }
 
+// Same keys as Card::DAY_RULES on the server.
+const dayRules = [
+    { value: 'fixed', label: 'Dia fixo' },
+    { value: 'next_business_day', label: 'Próximo dia útil' },
+    { value: 'previous_business_day', label: 'Dia útil anterior' },
+];
+
 function labelFor(options, value) {
     return options.find((option) => option.value === value)?.label ?? '';
 }
@@ -234,7 +241,9 @@ export function CardForm({ item, banks, colors, onClose }) {
         name: item?.name ?? '',
         bank_id: item?.bank_id ? String(item.bank_id) : '',
         closing_day: item?.closing_day ?? '',
+        closing_rule: item?.closing_rule ?? 'fixed',
         due_day: item?.due_day ?? '',
+        due_rule: item?.due_rule ?? 'fixed',
         color: item?.color ?? '',
     });
     const setField = useFieldSetter(form);
@@ -257,7 +266,9 @@ export function CardForm({ item, banks, colors, onClose }) {
             name: form.data.name,
             bank_id: form.data.bank_id || null,
             closing_day: form.data.closing_day,
+            closing_rule: form.data.closing_rule,
             due_day: form.data.due_day === '' ? null : form.data.due_day,
+            due_rule: form.data.due_rule,
             color: form.data.color || null,
         }, onClose);
     }
@@ -293,24 +304,46 @@ export function CardForm({ item, banks, colors, onClose }) {
                         onChange={(value) => setField('bank_id', value)}
                     />
                 </FormField>
-                <FormField label="Dia de fechamento" error={form.errors.closing_day}>
-                    <IntegerInput
-                        name="closing_day"
-                        min={1}
-                        max={31}
-                        value={form.data.closing_day}
-                        onChange={(value) => setField('closing_day', value)}
-                    />
-                </FormField>
-                <FormField label="Dia de vencimento" hint="Opcional." error={form.errors.due_day}>
-                    <IntegerInput
-                        name="due_day"
-                        min={1}
-                        max={31}
-                        value={form.data.due_day}
-                        onChange={(value) => setField('due_day', value)}
-                    />
-                </FormField>
+                <div className="manage-form__row">
+                    <FormField label="Dia de fechamento" error={form.errors.closing_day}>
+                        <IntegerInput
+                            name="closing_day"
+                            min={1}
+                            max={31}
+                            value={form.data.closing_day}
+                            onChange={(value) => setField('closing_day', value)}
+                        />
+                    </FormField>
+                    <FormField
+                        label="Fechamento fora de dia útil"
+                        hint="Fim de semana ou feriado nacional."
+                        error={form.errors.closing_rule}
+                    >
+                        <Select
+                            value={form.data.closing_rule}
+                            options={dayRules}
+                            onChange={(value) => setField('closing_rule', value)}
+                        />
+                    </FormField>
+                </div>
+                <div className="manage-form__row">
+                    <FormField label="Dia de vencimento" hint="Opcional." error={form.errors.due_day}>
+                        <IntegerInput
+                            name="due_day"
+                            min={1}
+                            max={31}
+                            value={form.data.due_day}
+                            onChange={(value) => setField('due_day', value)}
+                        />
+                    </FormField>
+                    <FormField label="Vencimento fora de dia útil" error={form.errors.due_rule}>
+                        <Select
+                            value={form.data.due_rule}
+                            options={dayRules}
+                            onChange={(value) => setField('due_rule', value)}
+                        />
+                    </FormField>
+                </div>
                 <ChoiceGroup
                     legend="Cor"
                     name="card-color"

@@ -25,7 +25,9 @@ class CardService
         $card->bank_id = $data['bank_id'];
         $card->name = $name;
         $card->closing_day = $data['closing_day'];
+        $card->closing_rule = $data['closing_rule'] ?? 'fixed';
         $card->due_day = $data['due_day'] ?? null;
+        $card->due_rule = $data['due_rule'] ?? 'fixed';
         $card->color = $data['color'] ?? null;
         $card->save();
 
@@ -50,7 +52,9 @@ class CardService
         $card->bank_id = $data['bank_id'];
         $card->name = $name;
         $card->closing_day = $data['closing_day'];
+        $card->closing_rule = $data['closing_rule'] ?? 'fixed';
         $card->due_day = $data['due_day'] ?? null;
+        $card->due_rule = $data['due_rule'] ?? 'fixed';
         $card->color = $data['color'] ?? null;
         $card->save();
 

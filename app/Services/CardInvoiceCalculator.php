@@ -2,14 +2,23 @@
 
 namespace App\Services;
 
+use App\Models\Card;
+use App\Support\BusinessCalendar;
 use DateTimeImmutable;
 
 /**
  * Credit-card cycle, with no database access.
  *
- * A purchase on date D belongs to the invoice whose closing date is the
+ * Each invoice is named by a month (YYYY-MM key). Its rule date is the card's
+ * day in that month (29, 30 or 31 become the last day of a shorter month).
+ * The real date applies the card's rule: "fixed" keeps the rule date,
+ * "next_business_day" and "previous_business_day" move it off weekends and
+ * banking holidays. The real closing can fall in the month before or after
+ * the key; the invoice keeps the key's name.
+ *
+ * A purchase on date D belongs to the invoice whose real closing date is the
  * first closing strictly after D. A purchase on the closing day itself
- * belongs to the next invoice. The invoice is named by the closing month.
+ * belongs to the next invoice.
  */
 class CardInvoiceCalculator
 {
@@ -17,36 +26,62 @@ class CardInvoiceCalculator
         private int $closingDay,
         private ?int $dueDay = null,
         private ?string $asOf = null,
+        private string $closingRule = 'fixed',
+        private string $dueRule = 'fixed',
     ) {}
+
+    /**
+     * The only way the app builds a calculator for a card.
+     */
+    public static function forCard(Card $card, ?string $asOf = null): self
+    {
+        return new self(
+            (int) $card->closing_day,
+            $card->due_day === null ? null : (int) $card->due_day,
+            $asOf,
+            (string) ($card->closing_rule ?? 'fixed'),
+            (string) ($card->due_rule ?? 'fixed'),
+        );
+    }
 
     public function today(): string
     {
         return $this->asOf ?? now('America/Sao_Paulo')->toDateString();
     }
 
+    /**
+     * Real closing date of the invoice named $year-$month.
+     */
     public function closingDateFor(int $year, int $month): string
     {
-        return $this->clamped($year, $month, $this->closingDay);
+        return $this->applyRule($this->clamped($year, $month, $this->closingDay), $this->closingRule);
     }
 
     /**
      * YYYY-MM of the invoice that contains this purchase date.
+     *
+     * Real closings are strictly increasing, and a rule moves a date by a
+     * few days at most, so the answer is the first of the previous month,
+     * this month or the next two whose closing is after the date.
      */
     public function invoiceKeyFor(string $date): string
     {
         $year = (int) substr($date, 0, 4);
         $month = (int) substr($date, 5, 2);
-        $closing = $this->closingDateFor($year, $month);
 
-        if ($date < $closing) {
-            return sprintf('%04d-%02d', $year, $month);
+        for ($delta = -1; $delta <= 2; $delta++) {
+            $key = $this->shift($year, $month, $delta);
+
+            if ($date < $this->closingDateFor((int) substr($key, 0, 4), (int) substr($key, 5, 2))) {
+                return $key;
+            }
         }
 
-        return $this->shift($year, $month, 1);
+        return $this->shift($year, $month, 3);
     }
 
     /**
-     * Cycle of the invoice that closes in $key (YYYY-MM).
+     * Cycle of the invoice named $key (YYYY-MM).
      * The previous closing day is included. The closing day of $key is not.
      *
      * @return array{start: string, end: string, closing: string}
@@ -68,7 +103,13 @@ class CardInvoiceCalculator
     }
 
     /**
-     * First due day strictly after the closing date, or null when the card has none.
+     * Due date of the invoice, or null when the card has no due day.
+     *
+     * The due month comes from the rule dates: the due day in the key's month
+     * when it is after the closing day there, otherwise in the next month.
+     * The due rule is applied after that. If the real due date would not be
+     * strictly after the real closing date, it becomes the day after the
+     * closing (the next business day when the due rule is not "fixed").
      */
     public function dueDateFor(string $key): ?string
     {
@@ -78,16 +119,24 @@ class CardInvoiceCalculator
 
         $year = (int) substr($key, 0, 4);
         $month = (int) substr($key, 5, 2);
-        $closing = $this->closingDateFor($year, $month);
-        $candidate = $this->clamped($year, $month, $this->dueDay);
+        $ruleClosing = $this->clamped($year, $month, $this->closingDay);
+        $ruleDue = $this->clamped($year, $month, $this->dueDay);
 
-        if ($candidate > $closing) {
-            return $candidate;
+        if ($ruleDue <= $ruleClosing) {
+            $next = $this->shift($year, $month, 1);
+            $ruleDue = $this->clamped((int) substr($next, 0, 4), (int) substr($next, 5, 2), $this->dueDay);
         }
 
-        $next = $this->shift($year, $month, 1);
+        $due = $this->applyRule($ruleDue, $this->dueRule);
+        $closing = $this->closingDateFor($year, $month);
 
-        return $this->clamped((int) substr($next, 0, 4), (int) substr($next, 5, 2), $this->dueDay);
+        if ($due > $closing) {
+            return $due;
+        }
+
+        $after = (new DateTimeImmutable($closing))->modify('+1 day')->format('Y-m-d');
+
+        return $this->dueRule === 'fixed' ? $after : BusinessCalendar::nextBusinessDay($after);
     }
 
     /**
@@ -107,6 +156,15 @@ class CardInvoiceCalculator
     public function openKey(): string
     {
         return $this->invoiceKeyFor($this->today());
+    }
+
+    private function applyRule(string $date, string $rule): string
+    {
+        return match ($rule) {
+            'next_business_day' => BusinessCalendar::nextBusinessDay($date),
+            'previous_business_day' => BusinessCalendar::previousBusinessDay($date),
+            default => $date,
+        };
     }
 
     private function clamped(int $year, int $month, int $day): string
