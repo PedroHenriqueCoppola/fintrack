@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Resources\TransactionResource;
 use App\Models\Card;
+use App\Models\CardInvoiceDate;
 use App\Models\CardInvoicePayment;
 use App\Models\Transaction;
 use App\Support\Money;
@@ -69,9 +70,10 @@ class CardInvoiceService
         }
 
         $cycles = [];
+        $adjusted = $this->adjustments($cards->modelKeys());
 
         foreach ($cards as $card) {
-            $calculator = $this->calculator($card);
+            $calculator = $this->calculator($card, $adjusted[$card->id] ?? []);
             $open = $calculator->openKey();
             $openPeriod = $calculator->periodFor($open);
             $previous = $this->previousKey($open);
@@ -228,6 +230,7 @@ class CardInvoiceService
                 'paid_on' => $paidOn,
                 'cycle_label' => $this->cycleLabel($calculator, $selected),
                 'closing_date' => $period['closing'],
+                'dates' => $this->datesBlock($calculator, $selected, $paidOn !== null),
                 'posted' => $posted,
                 'forecast' => $forecast,
                 'estimated' => Money::add($posted, $forecast),
@@ -324,6 +327,148 @@ class CardInvoiceService
     }
 
     /**
+     * Errors for typing the closing and due dates of one invoice by hand.
+     * A blank due date follows the rule.
+     *
+     * @return array<string, string>
+     */
+    public function dateErrors(Card $card, string $invoiceMonth, string $closing, ?string $due): array
+    {
+        $key = substr($invoiceMonth, 0, 7);
+        $errors = $this->adjustableErrors($card, $key);
+
+        if ($errors !== []) {
+            return $errors;
+        }
+
+        $calculator = $this->calculator($card);
+        $previous = $this->closingOf($calculator, $this->previousKey($key));
+        $next = $this->closingOf($calculator, $this->nextKey($key));
+
+        if ($closing <= $previous) {
+            $errors['closing_date'] = 'O fechamento precisa ficar depois de '.$this->short($previous).', o fechamento da fatura anterior.';
+        } elseif ($closing >= $next) {
+            $errors['closing_date'] = 'O fechamento precisa ficar antes de '.$this->short($next).', o fechamento da fatura seguinte.';
+        } elseif ($closing !== $this->closingOf($calculator, $key) && $this->isPaid($card, $this->nextKey($key))) {
+            $errors['closing_date'] = $this->nextPaidMessage($key);
+        }
+
+        if ($due !== null && $due <= $closing) {
+            $errors['due_date'] = 'O vencimento precisa ficar depois do fechamento.';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Saves the dates typed by hand. A date equal to the rule date is not
+     * kept, and an invoice with both dates back on the rule loses its row.
+     */
+    public function adjustDates(Card $card, string $invoiceMonth, string $closing, ?string $due): void
+    {
+        $errors = $this->dateErrors($card, $invoiceMonth, $closing, $due);
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $key = substr($invoiceMonth, 0, 7);
+        $calculator = $this->calculator($card, []);
+        $closingValue = $closing === $this->closingOf($calculator, $key) ? null : $closing;
+        $dueValue = $due === null || $due === $calculator->ruleDueDateFor($key) ? null : $due;
+        $query = CardInvoiceDate::query()
+            ->where('card_id', $card->id)
+            ->whereDate('invoice_month', $invoiceMonth);
+
+        if ($closingValue === null && $dueValue === null) {
+            $query->delete();
+
+            return;
+        }
+
+        $row = $query->first() ?? new CardInvoiceDate;
+        $row->card_id = $card->id;
+        $row->invoice_month = $invoiceMonth;
+        $row->closing_date = $closingValue;
+        $row->due_date = $dueValue;
+        $row->save();
+    }
+
+    /**
+     * "Voltar à regra": removes the dates typed by hand for one invoice.
+     */
+    public function resetDates(Card $card, string $invoiceMonth): void
+    {
+        $key = substr($invoiceMonth, 0, 7);
+        $row = CardInvoiceDate::query()
+            ->where('card_id', $card->id)
+            ->whereDate('invoice_month', $invoiceMonth)
+            ->first();
+
+        if (! $row instanceof CardInvoiceDate) {
+            throw ValidationException::withMessages([
+                'closing_month' => 'Esta fatura já segue a regra.',
+            ]);
+        }
+
+        $errors = $this->adjustableErrors($card, $key);
+
+        if ($errors === [] && $row->closing_date !== null) {
+            $calculator = $this->calculator($card);
+            $rule = $calculator->ruleClosingDateFor((int) substr($key, 0, 4), (int) substr($key, 5, 2));
+            $previous = $this->closingOf($calculator, $this->previousKey($key));
+            $next = $this->closingOf($calculator, $this->nextKey($key));
+
+            if ($rule <= $previous || $rule >= $next) {
+                $errors['closing_month'] = 'Pela regra esta fatura fecharia em '.$this->short($rule)
+                    .', fora de ordem com a fatura '.($rule <= $previous ? 'anterior' : 'seguinte')
+                    .'. Ajuste aquela fatura antes.';
+            } elseif ($rule !== $this->closingOf($calculator, $key) && $this->isPaid($card, $this->nextKey($key))) {
+                $errors['closing_month'] = $this->nextPaidMessage($key);
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $row->delete();
+    }
+
+    /**
+     * Error when the card's new day or rule (set on the model, not saved)
+     * would put a date typed by hand out of order. Null when it fits.
+     */
+    public function ruleConflict(Card $card): ?string
+    {
+        if (! $card->exists) {
+            return null;
+        }
+
+        $adjusted = $this->adjustments([$card->id])[$card->id] ?? [];
+
+        if ($adjusted === []) {
+            return null;
+        }
+
+        $calculator = $this->calculator($card, $adjusted);
+
+        foreach ($adjusted as $key => $dates) {
+            $closing = $this->closingOf($calculator, $key);
+            $due = $calculator->dueDateFor($key);
+
+            if ($this->closingOf($calculator, $this->previousKey($key)) >= $closing
+                || $closing >= $this->closingOf($calculator, $this->nextKey($key))
+                || ($due !== null && $due <= $closing)) {
+                return 'Com essas datas, a fatura de '.Month::phrase($key)
+                    .' (com datas ajustadas à mão) ficaria fora de ordem. Volte essa fatura à regra antes de mudar o cartão.';
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * One row per invoice whose closing date falls in the period.
      * Invoices with no purchase and no payment are left out.
      * Three queries for the whole list: cards, purchases and payments.
@@ -379,9 +524,10 @@ class CardInvoiceService
         }
 
         $rows = [];
+        $adjusted = $this->adjustments($ids);
 
         foreach ($cards as $card) {
-            $calculator = $this->calculator($card);
+            $calculator = $this->calculator($card, $adjusted[$card->id] ?? []);
             $buckets = [];
 
             foreach ($purchases[$card->id] ?? [] as $transaction) {
@@ -555,13 +701,43 @@ class CardInvoiceService
         return sprintf('%04d-%02d', $year, $month);
     }
 
-    private function calculator(Card $card): CardInvoiceCalculator
+    /**
+     * @param  array<string, array{closing: ?string, due: ?string}>|null  $adjusted  null reads the card's dates typed by hand
+     */
+    private function calculator(Card $card, ?array $adjusted = null): CardInvoiceCalculator
     {
-        return new CardInvoiceCalculator(
-            (int) $card->closing_day,
-            $card->due_day === null ? null : (int) $card->due_day,
-            $this->today(),
-        );
+        if ($adjusted === null) {
+            $adjusted = $this->adjustments([$card->id])[$card->id] ?? [];
+        }
+
+        return CardInvoiceCalculator::forCard($card, $this->today(), $adjusted);
+    }
+
+    /**
+     * Dates typed by hand, in one query for all the cards.
+     *
+     * @param  array<int, int>  $cardIds
+     * @return array<int, array<string, array{closing: ?string, due: ?string}>>
+     */
+    private function adjustments(array $cardIds): array
+    {
+        if ($cardIds === []) {
+            return [];
+        }
+
+        $adjusted = [];
+        $rows = CardInvoiceDate::query()
+            ->whereIn('card_id', $cardIds)
+            ->get(['card_id', 'invoice_month', 'closing_date', 'due_date']);
+
+        foreach ($rows as $row) {
+            $adjusted[(int) $row->card_id][substr($this->day($row->invoice_month), 0, 7)] = [
+                'closing' => $row->closing_date === null ? null : $this->day($row->closing_date),
+                'due' => $row->due_date === null ? null : $this->day($row->due_date),
+            ];
+        }
+
+        return $adjusted;
     }
 
     /**
@@ -771,6 +947,80 @@ class CardInvoiceService
         }
 
         return $description;
+    }
+
+    /**
+     * Errors shared by adjusting and resetting the dates of one invoice.
+     *
+     * @return array<string, string>
+     */
+    private function adjustableErrors(Card $card, string $key): array
+    {
+        if (! $this->keyInRange($card, $key)) {
+            return ['closing_month' => 'Não há fatura nesse mês.'];
+        }
+
+        if ($this->isPaid($card, $key)) {
+            return ['closing_month' => 'Desmarque o pagamento antes de ajustar as datas.'];
+        }
+
+        return [];
+    }
+
+    private function isPaid(Card $card, string $key): bool
+    {
+        return CardInvoicePayment::query()
+            ->where('card_id', $card->id)
+            ->whereDate('closing_month', $key.'-01')
+            ->exists();
+    }
+
+    private function nextPaidMessage(string $key): string
+    {
+        return 'A fatura de '.Month::phrase($this->nextKey($key))
+            .' já está paga e mudaria com este fechamento. Desmarque o pagamento dela antes.';
+    }
+
+    private function closingOf(CardInvoiceCalculator $calculator, string $key): string
+    {
+        return $calculator->closingDateFor((int) substr($key, 0, 4), (int) substr($key, 5, 2));
+    }
+
+    /**
+     * Real and rule dates of the invoice, for "Ajustar datas" and "Voltar à regra".
+     *
+     * @return array<string, mixed>
+     */
+    private function datesBlock(CardInvoiceCalculator $calculator, string $key, bool $paid): array
+    {
+        $adjusted = $calculator->adjustedFor($key);
+        $ruleClosing = $calculator->ruleClosingDateFor((int) substr($key, 0, 4), (int) substr($key, 5, 2));
+        $ruleDue = $calculator->ruleDueDateFor($key);
+        $previous = $this->closingOf($calculator, $this->previousKey($key));
+        $next = $this->closingOf($calculator, $this->nextKey($key));
+        $note = null;
+
+        if ($adjusted['closing'] || $adjusted['due']) {
+            $note = 'Pela regra: fecha em '.$this->short($ruleClosing);
+
+            if ($ruleDue !== null) {
+                $note .= ' · vence em '.$this->short($ruleDue);
+            }
+        }
+
+        return [
+            'closing' => $this->closingOf($calculator, $key),
+            'due' => $calculator->dueDateFor($key),
+            'rule_closing' => $ruleClosing,
+            'rule_due' => $ruleDue,
+            'closing_adjusted' => $adjusted['closing'],
+            'due_adjusted' => $adjusted['due'],
+            'adjusted' => $adjusted['closing'] || $adjusted['due'],
+            'rule_note' => $note,
+            'adjustable' => ! $paid,
+            'closing_min' => (new \DateTimeImmutable($previous))->modify('+1 day')->format('Y-m-d'),
+            'closing_max' => (new \DateTimeImmutable($next))->modify('-1 day')->format('Y-m-d'),
+        ];
     }
 
     /**

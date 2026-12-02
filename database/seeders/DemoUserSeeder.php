@@ -26,6 +26,7 @@ use App\Services\ReserveBalanceService;
 use App\Services\SavedFilterService;
 use App\Services\TagService;
 use App\Services\TransactionService;
+use App\Support\BusinessCalendar;
 use App\Support\Money;
 use App\Support\Month;
 use Faker\Factory;
@@ -123,6 +124,7 @@ class DemoUserSeeder extends Seeder
             $this->plans($income);
             $this->varyEnergy($fixed['energy'], [Month::shift($this->currentKey, 1)]);
             $paidInvoices = $this->payInvoices($catalog);
+            $this->adjustInvoiceDates($catalog);
             $this->closings();
             $this->filters();
             $this->assertReserves();
@@ -158,6 +160,7 @@ class DemoUserSeeder extends Seeder
             'transactions',
             'generated_skips',
             'card_invoice_payments',
+            'card_invoice_dates',
             'monthly_plan_items',
             'monthly_plans',
             'fixed_expenses',
@@ -206,14 +209,18 @@ class DemoUserSeeder extends Seeder
             'bank_id' => $nubank->id,
             'name' => 'Nubank Roxinho',
             'closing_day' => 3,
+            'closing_rule' => 'fixed',
             'due_day' => 10,
+            'due_rule' => 'fixed',
             'color' => $this->color('purple'),
         ]);
         $itauCard = $this->cards->create([
             'bank_id' => $itau->id,
             'name' => 'Itaú Click',
             'closing_day' => 25,
+            'closing_rule' => 'next_business_day',
             'due_day' => 5,
+            'due_rule' => 'next_business_day',
             'color' => $this->color('orange'),
         ]);
 
@@ -855,6 +862,28 @@ class DemoUserSeeder extends Seeder
         return $paid;
     }
 
+    /**
+     * The Itaú open invoice shows "Ajustar datas" in use: the bank moved the
+     * due date one business day later than the card's rule.
+     *
+     * @param  array{itauCard: Card}  $catalog
+     */
+    private function adjustInvoiceDates(array $catalog): void
+    {
+        $card = $catalog['itauCard'];
+        $calculator = $this->calculator($card);
+        $open = $calculator->openKey();
+        $due = $calculator->dueDateFor($open);
+
+        if ($due === null) {
+            return;
+        }
+
+        $later = BusinessCalendar::nextBusinessDay(Carbon::parse($due)->addDay()->toDateString());
+        $closing = $calculator->periodFor($open)['closing'];
+        $this->invoices->adjustDates($card, Month::start($open), $closing, $later);
+    }
+
     private function closings(): void
     {
         foreach (self::WEALTH as $index => $cents) {
@@ -928,6 +957,7 @@ class DemoUserSeeder extends Seeder
             'closings' => DB::table('net_worth_closings')->where('user_id', $id)->count(),
             'plans' => DB::table('monthly_plans')->where('user_id', $id)->count(),
             'invoices' => $paidInvoices,
+            'invoice_dates' => DB::table('card_invoice_dates')->where('user_id', $id)->count(),
             'tags' => DB::table('tags')->where('user_id', $id)->count(),
             'tagged' => Transaction::query()->whereHas('tags')->count(),
             'filters' => DB::table('saved_filters')->where('user_id', $id)->count(),
@@ -1081,7 +1111,7 @@ class DemoUserSeeder extends Seeder
 
     private function calculator(Card $card): CardInvoiceCalculator
     {
-        return new CardInvoiceCalculator((int) $card->closing_day, $card->due_day === null ? null : (int) $card->due_day);
+        return CardInvoiceCalculator::forCard($card);
     }
 
     /**

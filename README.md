@@ -14,7 +14,7 @@ A personal finance web app for daily use: transactions, credit card invoices, mo
 
 **Analysis.** Transactions grouped by day, with the totals for the period. Filters for text, category, bank, payment method, tags and amount stay in the address, and a filter can be saved and opened again later.
 
-**Invoices.** Each card has its own closing day. Posted purchases and forecast ones sit on the invoice named after the month it closes. A closed invoice can be marked paid; that mark does not create a new expense.
+**Invoices.** Each card has its own closing day and due day, each one fixed or moved to the next or previous business day (national bank holidays included). Posted purchases and forecast ones sit on the invoice named after the month it closes. When the bank picks a different date for one invoice, its closing and due dates can be adjusted by hand and reset to the rule later. A closed invoice can be marked paid; that mark does not create a new expense.
 
 **Planning.** Set the income you expect and an amount for each category. What was left in a spending category last month can be carried over by hand, with a button that suggests last month's remainder. The month shows what was spent, what is already committed, and what is left to assign. Fixed bills and installments generate their own pending rows.
 
@@ -197,7 +197,7 @@ docker compose exec -T db pg_dump -U fintrack -d fintrack > backup-fintrack.sql
 
 Money is `DECIMAL(15, 2)` and arithmetic uses bcmath. Derived numbers are not stored: invoice totals, reserve balances, goal progress and net-worth totals are calculated from the rows that were actually saved.
 
-An invoice follows the card's closing day. A purchase on the closing day belongs to the next invoice. Posted means a paid expense in that cycle. Forecast means a pending one.
+An invoice follows the card's closing date: the closing day, moved off weekends and national bank holidays when the card's rule says so. When that pushes the closing into the next month, the invoice keeps its month's name. A purchase on the closing date belongs to the next invoice. Posted means a paid expense in that cycle. Forecast means a pending one.
 
 A carried-over leftover is not income. It raises what a spending category can use that month, but it stays out of the planned total, the amount left to assign and every income figure. Carrying over is manual: the system never rolls a balance forward by itself, and an overspent category does not carry a negative amount.
 

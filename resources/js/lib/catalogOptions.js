@@ -29,7 +29,7 @@ export function cardOption(item, banks = []) {
         color: bank?.color || item.color,
         mark: 'dot',
         archived: Boolean(item.archived),
-        hint: item.closing_day ? `Fecha dia ${item.closing_day}` : undefined,
+        hint: item.closing_label || undefined,
     };
 }
 

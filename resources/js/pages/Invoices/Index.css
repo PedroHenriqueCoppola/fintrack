@@ -129,6 +129,48 @@
     font-weight: 500;
 }
 
+.invoice-cycle-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.2rem;
+    margin-bottom: 1.8rem;
+}
+
+.invoice-cycle-row__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.invoice-cycle-row .invoice-cycle {
+    margin: 0;
+}
+
+.invoice-cycle--note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.invoice-cycle-row__actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.8rem;
+}
+
+.invoice-cycle-error {
+    margin: -1rem 0 1.8rem;
+}
+
+@media (max-width: 720px) {
+    .invoice-cycle-row {
+        flex-direction: column;
+    }
+}
+
 .invoice-table-wrap {
     max-width: 100%;
     min-width: 0;

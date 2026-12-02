@@ -14,7 +14,7 @@ Um aplicativo web de finanças pessoais para o uso do dia a dia: transações, f
 
 **Análise.** As transações agrupadas por dia, com os totais do período. Os filtros de texto, categoria, banco, forma de pagamento, tags e valor ficam no endereço, e um filtro pode ser salvo para abrir de novo.
 
-**Faturas.** Cada cartão tem o seu dia de fechamento. O que já foi lançado e o que ainda está previsto ficam na fatura com o nome do mês em que ela fecha. Uma fatura fechada pode ser marcada como paga; essa marca não cria uma despesa nova.
+**Faturas.** Cada cartão tem o seu dia de fechamento e de vencimento, cada um fixo ou levado para o próximo dia útil ou para o anterior (com os feriados bancários nacionais). O que já foi lançado e o que ainda está previsto ficam na fatura com o nome do mês em que ela fecha. Quando o banco usa outra data numa fatura, o fechamento e o vencimento dela podem ser ajustados à mão e voltar à regra depois. Uma fatura fechada pode ser marcada como paga; essa marca não cria uma despesa nova.
 
 **Planejamento.** Informe a renda esperada e um valor para cada categoria. O que sobrou de uma categoria de gasto no mês anterior pode ser trazido à mão, com um botão que sugere o resto do mês anterior. O mês mostra o que foi gasto, o que já está comprometido e o que ainda falta alocar. Gastos fixos e parcelados geram as próprias pendências.
 
@@ -197,7 +197,7 @@ docker compose exec -T db pg_dump -U fintrack -d fintrack > backup-fintrack.sql
 
 O dinheiro é `DECIMAL(15, 2)` e a conta usa bcmath. Nada derivado fica gravado: totais de fatura, saldo de Reserva, progresso da meta e totais de patrimônio são calculados a partir das linhas que foram salvas.
 
-A fatura segue o dia de fechamento do cartão. A compra feita no dia do fechamento entra na fatura seguinte. Lançado é a despesa paga daquele ciclo. Previsto é a pendente.
+A fatura segue a data de fechamento do cartão: o dia de fechamento, tirado do fim de semana e dos feriados bancários nacionais quando a regra do cartão pede. Se isso empurra o fechamento para o mês seguinte, a fatura continua com o nome do seu mês. A compra feita na data do fechamento entra na fatura seguinte. Lançado é a despesa paga daquele ciclo. Previsto é a pendente.
 
 A sobra trazida não é receita. Ela aumenta o que a categoria de gasto pode usar no mês, mas fica fora do total planejado, da sobra a alocar e de todos os números de receita. O acúmulo é manual: o sistema nunca carrega saldo sozinho, e uma categoria estourada não leva valor negativo para o mês seguinte.
 

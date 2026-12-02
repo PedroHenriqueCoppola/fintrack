@@ -34,7 +34,7 @@ Estes termos têm o mesmo significado em todo o sistema, nos prompts e no códig
 | Sobra do mês anterior | Valor que o usuário traz de meses anteriores para uma categoria de Gasto, digitado no planejamento (ou preenchido pelo botão que traz o "Resta" do mês anterior). Zero ou maior. Não é receita, não é transação e não entra no Total planejado nem na Sobra a alocar: é dinheiro já recebido antes, que continua disponível para a categoria. (Módulo 12.) |
 | Disponível | Valor do mês + Sobra do mês anterior da categoria de Gasto. Calculado, nunca guardado. É a base do uso do planejado, do "Resta" e do estouro. |
 | Uso do planejado | Quanto da categoria de Gasto já foi gasto no mês, em valor e em % do **disponível** (valor do mês + sobra do mês anterior). Passou de 100% é estouro. |
-| Cartão e fatura | Cartão de crédito de um banco, com dia de fechamento. A fatura reúne as compras no crédito de um ciclo. Ela é calculada a partir das transações (não é guardada); só o pagamento é registrado. Situação: Aberta, Fechada (passou o fechamento) ou Paga. |
+| Cartão e fatura | Cartão de crédito de um banco, com dia de fechamento e a regra para quando ele não cai em dia útil (módulo 13). A fatura reúne as compras no crédito de um ciclo. Ela é calculada a partir das transações (não é guardada); só o pagamento é registrado. Situação: Aberta, Fechada (passou o fechamento) ou Paga. |
 | Fechamento do patrimônio | Foto mensal do total guardado em cada banco, digitado pelo usuário. O patrimônio é a soma dos bancos. |
 | Meta | Objetivo de valor (e prazo opcional) ligado a **uma categoria de Reserva**. O progresso não é digitado: é o que foi guardado menos o que foi resgatado nessa categoria **desde que a meta começou**. A primeira meta de uma categoria conta todo o histórico dela; uma meta criada depois, em categoria que já teve outra meta, começa do zero e conta só as reservas com data igual ou posterior ao dia em que foi criada. |
 | Resgate | Reserva do tipo "Resgatar": dinheiro que sai da reserva. Reduz o progresso da meta, não entra em Receitas nem em Despesas e não muda o Saldo. Não pode passar do que está guardado na categoria. |
@@ -49,7 +49,7 @@ O coração do sistema é um orçamento mensal por categorias com **acúmulo man
 4. **Estouro de categoria.** Gastar mais que o disponível (valor do mês + sobra) deixa a categoria acima de 100%, com alerta. Estouro não vira sobra negativa no mês seguinte. Não existe remanejamento no sistema: quando o autor cobre um estouro tirando dinheiro de outra caixinha, isso acontece no banco e não é registrado aqui.
 5. **Mês de uma despesa.** Só despesas Pagas contam no gasto. Despesa Pendente não conta até virar Paga.
 6. **Categorias de Reserva** entram no planejamento com o valor que o autor vai guardar no mês, para a renda esperada fechar com as despesas e as reservas. Não têm gastos, barra de uso nem sobra do mês anterior. O que foi guardado é lançado como transação do tipo Reserva e aparece como "Guardado" na área de Reserva do Planejamento; o acompanhamento por objetivo fica em Metas (módulo 9).
-7. **Crédito e fatura.** A compra no crédito é uma despesa comum, descontada da categoria na data da compra. Ela entra na fatura do cartão conforme o dia de fechamento: a compra feita no dia do fechamento ou depois dele cai na fatura seguinte. Marcar a fatura como paga só registra a data do pagamento: não cria despesa nova (a despesa já foi contada na compra) e não altera as transações.
+7. **Crédito e fatura.** A compra no crédito é uma despesa comum, descontada da categoria na data da compra. Ela entra na fatura do cartão conforme a data de fechamento (o dia do cartão, ajustado pela regra de dia útil do módulo 13): a compra feita no dia do fechamento ou depois dele cai na fatura seguinte. Marcar a fatura como paga só registra a data do pagamento: não cria despesa nova (a despesa já foi contada na compra) e não altera as transações.
 8. **Parcelamento.** Lançado uma vez (valor total, número de parcelas, data da primeira). O sistema gera uma transação por mês, Pendente até ser paga; ao ser paga, cada uma desconta da categoria. Na fatura, a parcela Pendente aparece como "Previsto" e, depois de paga, como "Lançado". O parcelamento pode ser criado no formulário da transação ou em Planejamento: é o mesmo cadastro.
 9. **Planejamento.** Define o valor do mês de cada categoria mais os gastos fixos e parcelados. Não altera transações já lançadas; ao ser confirmado, gera as transações Pendentes dos fixos e das parcelas do mês. Nasce como cópia do mês anterior. Renda variável não entra aqui: é lançada como receita comum.
 10. **Gastos fixos.** Cada fixo tem um valor padrão, mês de início e, opcionalmente, mês de fim; cancelar um fixo é definir o mês de fim. Ao confirmar o planejamento do mês, o sistema gera uma transação Pendente para cada fixo ativo, e o usuário marca como Paga com um clique, podendo ajustar o valor só daquele mês ou daqui em diante (altera o valor padrão). Os fixos contam dentro do valor do mês da categoria, não somados a ele. Um fixo ou parcela cujo valor mensal passa de uma porcentagem configurável do planejado (30% no protótipo) recebe a marca "Alto impacto". Essa porcentagem é sempre sobre o valor do mês, sem a sobra do mês anterior.
@@ -135,7 +135,8 @@ Página própria, entre Análise e Planejamento.
 - Lista das transações da fatura, agrupadas em Lançado e Previsto; clicar numa linha abre a edição da transação.
 - Navegação entre faturas (anterior e próxima) e histórico de faturas anteriores com o total e a situação.
 - **Marcar como paga:** só depois do fechamento, com a data do pagamento. Só registra a marca; não cria despesa, não mexe nas transações e os Pendentes continuam Pendentes. Dá para desfazer a marca.
-- A fatura leva o nome do mês do fechamento (fatura de novembro fecha em novembro).
+- **Ajustar datas (módulo 13):** corrige à mão o fechamento e o vencimento de uma fatura quando a regra do cartão não bate com o banco. "Voltar à regra" desfaz.
+- A fatura leva o nome do mês do fechamento (fatura de novembro fecha em novembro). Quando a regra de dia útil empurra o fechamento para o mês vizinho, o nome continua o do mês da regra e a tela mostra a data real ("Fatura de outubro · Fecha em 03/11"); veja o módulo 13.
 
 ### Planejamento
 
@@ -174,7 +175,7 @@ Todos os cadastros que servem para separar e organizar o sistema, em cards com �
 - **Bancos de investimento (módulo 11a):** o banco tem o tipo **Conta** (padrão) ou **Investimento**. Investimento não recebe transações nem cartões e só aparece no fechamento do Patrimônio, num grupo próprio.
 - **Tags (módulo 11a):** lista de tags com o número de usos, renomear e excluir (a exclusão tira a tag das transações, com confirmação dizendo quantas).
 
-- Bancos, categorias (com natureza Gasto ou Reserva), cartões (ligados a um banco, com dia de fechamento) e formas de pagamento (Pix, Débito e Crédito de partida).
+- Bancos, categorias (com natureza Gasto ou Reserva), cartões (ligados a um banco, com dia de fechamento e regra de dia útil) e formas de pagamento (Pix, Débito e Crédito de partida).
 - O tipo da transação é fixo (Receita, Despesa ou Reserva) e não tem cadastro.
 
 ### Relatórios
@@ -196,8 +197,9 @@ Cada entidade abaixo tem um dono (o usuário), datas de criação e atualizaçã
 | Transação | tipo (Receita, Despesa ou Reserva), data, valor, descrição, categoria, banco, forma de pagamento | cartão (obrigatório se for crédito; define o banco), observação, status (Paga ou Pendente), data de competência, parcela x/y (gerada pelo sistema, a partir do módulo 5) |
 | Banco | nome | cor |
 | Categoria | nome, aplicável a (Despesa ou Receita), natureza (Gasto ou Reserva, só para Despesa) | ícone, cor |
-| Cartão | nome, banco, dia de fechamento | dia de vencimento, cor |
+| Cartão | nome, banco, dia de fechamento, regra do fechamento fora de dia útil (padrão Dia fixo), regra do vencimento fora de dia útil (padrão Dia fixo) | dia de vencimento, cor |
 | Pagamento de fatura | cartão, mês do fechamento, data do pagamento | |
+| Datas ajustadas da fatura | cartão, mês da fatura | data do fechamento, data do vencimento (a que ficar vazia segue a regra) |
 | Forma de pagamento | nome | exige cartão |
 | Planejamento do mês | mês, renda esperada, valor do mês por categoria de Despesa (Gasto e Reserva), estado (Rascunho ou Confirmado) | observação, sobra do mês anterior por categoria de Gasto (padrão 0) |
 | Gasto fixo | nome, categoria, valor padrão, mês de início | mês de fim, forma de pagamento, observação |
@@ -332,7 +334,7 @@ Todos os pontos da revisão foram respondidos pelo autor; não há pendências a
 ### Módulo 6
 
 - **Onde ficam as faturas:** página nova "Faturas" na sidebar, entre Análise e Planejamento.
-- **Dia do fechamento:** a compra feita exatamente no dia do fechamento entra na fatura **seguinte**. Dia de fechamento 29, 30 ou 31 em mês mais curto vale o último dia do mês.
+- **Dia do fechamento:** a compra feita exatamente no dia do fechamento entra na fatura **seguinte**. Dia de fechamento 29, 30 ou 31 em mês mais curto vale o último dia do mês. *Revisto no módulo 13:* o dia pode passar para o próximo dia útil ou antecipar para o anterior, conforme a regra do cartão; a compra no dia do fechamento real continua indo para a fatura seguinte.
 - **Pendentes na fatura:** parcelas e fixos Pendentes no crédito aparecem como "Previsto", separados do "Lançado".
 - **Pagar a fatura:** só marca com a data. Não cria despesa nem altera transações.
 - **Geração dos Pendentes (regra híbrida):** o mês atual gera os Pendentes de fixos e parcelas sozinho (ao criar, editar ou arquivar um fixo ou parcelado, e ao entrar no sistema, uma vez por sessão). Meses futuros só geram quando o planejamento é confirmado. Quando o usuário vê na Análise um mês com fixos ou parcelas previstos e planejamento não confirmado, aparece um aviso com link para o Planejamento.
@@ -428,3 +430,21 @@ Todos os pontos da revisão foram respondidos pelo autor; não há pendências a
 - **Botão geral:** "Trazer sobras de <mês>" ao lado do "Copiar", só preenche os campos em 0 (nunca sobrescreve o digitado), numa única gravação.
 - **Gravação:** a sobra ausente no envio mantém a gravada (0 em item novo).
 - **Visão final:** "Comprometido: R$ X" diz "dentro do planejado" ou "passa do planejado", comparando com o valor do mês de Gasto sem a sobra (a mesma base do % comprometido).
+
+### Módulo 13 (fechamento e vencimento por dia útil)
+
+- **Problema:** os bancos fecham e vencem a fatura em dia útil, então as datas mudam a cada mês. O cartão só aceitava dia fixo.
+- **Regra por cartão, separada para o fechamento e para o vencimento:** "Dia fixo" (o comportamento antigo e o padrão, inclusive para os cartões que já existiam), "Próximo dia útil" (fim de semana ou feriado passa para o próximo dia útil) e "Dia útil anterior" (antecipa). Primeiro vale o dia do cartão no mês (29, 30 ou 31 viram o último dia em mês mais curto); depois a regra.
+- **Dia útil:** segunda a sexta, menos os feriados bancários nacionais, calculados no código, sem API nem pacote: 1/1, Carnaval (segunda e terça), Sexta-feira Santa, 21/4, 1/5, Corpus Christi, 7/9, 12/10, 2/11, 15/11, 20/11 (desde 2024) e 25/12. Os móveis saem da Páscoa. 31/12 é dia útil (último dia útil do ano para a Febraban). Feriados estaduais e municipais e os outros pontos facultativos (Quarta-feira de Cinzas, 24/12) ficam de fora.
+- **Nome da fatura:** continua o mês da regra. Se o fechamento real cai no mês vizinho (dia 31/10 num sábado, com 2/11 feriado, fecha em 03/11), a fatura continua "de outubro" e a tela mostra a data real ("Fatura de outubro · Fecha em 03/11"). O pagamento continua guardado pelo mês da fatura.
+- **Ciclo:** a compra entra na fatura cujo fechamento real é o primeiro depois da data da compra. A compra feita no dia do fechamento real cai na fatura seguinte. Com "Próximo dia útil", compras no fim de semana antes de um fechamento empurrado ainda entram na fatura que fecha.
+- **Vencimento:** o mês do vencimento sai dos dias do cartão (mesmo mês se o dia de vencimento é maior que o de fechamento, senão o mês seguinte); depois aplica-se a regra do vencimento. O vencimento real fica sempre depois do fechamento real: se a regra o deixaria no mesmo dia ou antes (fecha 25 e vence 26 em abril/2026, os dois num fim de semana), ele vira o dia seguinte ao fechamento, ou o próximo dia útil quando a regra do vencimento não é "Dia fixo".
+- **Mudar a regra recalcula todas as faturas do cartão,** como já acontecia ao mudar o dia. Não há congelamento do passado: o sistema ainda não tem histórico real. Pode ser revisto quando houver.
+- **Textos:** o Gerenciar mostra "fecha dia 25 (próximo dia útil) · vence dia 5 (próximo dia útil)"; a dica do cartão no seletor mostra "Fecha dia 25 (próximo dia útil)". Com "Dia fixo", o texto é o de antes.
+- **Ajuste manual por fatura:** a regra sugere, o usuário corrige. Na Faturas, "Ajustar datas" abre um modal com as datas reais da fatura já preenchidas e a frase com as datas da regra; o usuário muda o fechamento, o vencimento ou os dois. A fatura ajustada mostra o selo "Datas ajustadas" e "Pela regra: fecha em 26/10 · vence em 05/11", e o botão "Voltar à regra" (com confirmação) apaga o ajuste. Vale só para aquela fatura; as outras continuam na regra.
+  - **Validação:** o fechamento fica depois do fechamento da fatura anterior e antes do fechamento da seguinte; o vencimento, se informado, fica depois do fechamento. Vencimento vazio segue a regra. Data igual à da regra não é guardada como ajuste; com as duas iguais à regra, o ajuste some.
+  - **Fatura paga:** só pode ser ajustada depois de desmarcar o pagamento ("Desmarque o pagamento antes de ajustar as datas."). Mudar o fechamento (ou voltá-lo à regra) também é bloqueado quando a fatura **seguinte** está paga, porque compras entrariam ou sairiam dela; mudar só o vencimento é aceito.
+  - **Voltar à regra** é recusado quando a data da regra ficaria fora de ordem com uma fatura vizinha ajustada; o usuário ajusta aquela antes.
+  - **Mudar o dia ou a regra do cartão** mantém os ajustes, mas é recusado se algum deles ficaria fora de ordem com a nova regra (a mensagem diz qual fatura voltar à regra).
+  - **Excluir o cartão** (só possível sem uso) apaga junto os ajustes, que não contam como uso.
+- **Fora:** N-ésimo dia útil do mês e fechamento N dias antes do vencimento. A mesma regra no "Dia do vencimento" dos fixos do Planejamento fica para outra tarefa.
