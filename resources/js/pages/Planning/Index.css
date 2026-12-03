@@ -1,8 +1,24 @@
+/*
+ * The plan and the "Visão final" panel switch layout on the width the page
+ * really has (a container query), so the sidebar state is taken into account.
+ * At 1100px and up the panel sits beside the table at 26rem; below that it
+ * becomes a short band above the table (see the end of this file).
+ */
+.plan-frame {
+    container: plan-frame / inline-size;
+}
+
 .plan-layout {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(28rem, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.6rem;
     align-items: start;
+}
+
+@container plan-frame (min-width: 1100px) {
+    .plan-layout {
+        grid-template-columns: minmax(0, 1fr) 26rem;
+    }
 }
 
 .plan-toolbar {
@@ -194,8 +210,65 @@
  * the main line stays centred in every row, with or without a note.
  */
 .plan-table--spending {
-    --plan-line: 4.3rem;
+    --plan-line: 3.9rem;
     --plan-note: 2rem;
+}
+
+/* Fields inside the tables use the compact form field (0.8rem by 1.2rem). */
+.plan-table .money-input__prefix {
+    left: 1.2rem;
+}
+
+.plan-table .form-field .form-field__control .money-input input.money-input__field {
+    padding: 0.8rem 1.2rem 0.8rem 3.4rem;
+}
+
+.plan-table--spending .usage__track {
+    width: 7rem;
+}
+
+/* Long category names wrap in two lines inside the shared line. */
+.plan-table--spending .plan-cat__name {
+    display: -webkit-box;
+    max-width: 10rem;
+    overflow: hidden;
+    line-height: 1.25;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* "Gasto" and "Comprometido" share one column: two lines in the main line. */
+.plan-head-pair,
+.plan-pair {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.plan-pair {
+    justify-content: center;
+    line-height: 1.3;
+}
+
+.plan-pair__sub {
+    color: var(--color-text-muted);
+    font-size: 1.25rem;
+    font-weight: 500;
+}
+
+/* The category column stays put while the rest of the table scrolls. */
+.plan-table--spending th:first-child,
+.plan-table--spending td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-card);
+}
+
+.plan-table-wrap.is-scrolled .plan-table--spending th:first-child,
+.plan-table-wrap.is-scrolled .plan-table--spending td:first-child {
+    box-shadow: inset -1px 0 0 var(--color-border);
 }
 
 .plan-table--spending td {
@@ -580,11 +653,52 @@
     }
 }
 
-@media (max-width: 1099px) {
-    .plan-layout {
-        grid-template-columns: 1fr;
+/* "Visão final" as a short band above the table when there is no room beside it. */
+@container plan-frame (max-width: 1099.98px) {
+    .plan-vision {
+        order: -1;
     }
 
+    .plan-vision .card__body {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 1.6rem 3.6rem;
+    }
+
+    .plan-vision .plan-figure,
+    .plan-vision .plan-carried {
+        margin-bottom: 0;
+    }
+
+    .plan-vision__ring {
+        display: flex;
+        align-self: center;
+        align-items: center;
+        gap: 1.6rem;
+    }
+
+    .plan-vision .plan-donut {
+        width: 7.2rem;
+        height: 7.2rem;
+        margin: 0;
+    }
+
+    .plan-vision .plan-note {
+        text-align: left;
+    }
+
+    .plan-vision .plan-confirm,
+    .plan-vision .plan-confirmed,
+    .plan-vision .plan-auto {
+        align-self: center;
+        width: auto;
+        max-width: 24rem;
+        margin: 0 0 0 auto;
+    }
+}
+
+@media (max-width: 1099px) {
     .plan-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -138,6 +138,9 @@ Media queries sempre em **px** (por exemplo `@media (max-width: 1100px)`). Em `r
 ### Barra de uso (planejado × gasto)
 Mesma barra de progresso, com a % ao lado. Até 100%: preenchimento `--color-primary-fill`. Acima de 100%: `--color-destructive`, % e o "resta" negativo em `--color-negative-text`, e o texto sempre mostra o número (nunca só a cor). Entre 90% e 100% aparece o texto "Perto do limite" em `--color-text-muted`, **numa linha própria abaixo da barra**. Essa linha existe em todas as linhas da tabela, vazia quando não há aviso, para a altura das linhas nunca mudar. O mesmo vale para avisos curtos de outras colunas (ex.: "Passa do valor do mês"): aviso vai embaixo do valor, numa linha reservada, nunca ao lado. Em janelas estreitas a tabela rola na horizontal dentro do próprio card, sem quebrar a página.
 
+### Visão final do Planejamento
+Card de destaque ao lado da tabela, com 26rem, quando a área da página tem pelo menos 1100px (container query em px, que já considera a sidebar aberta ou recolhida). Abaixo disso, vira uma **faixa acima da tabela**: os blocos Renda esperada, Total planejado e Sobra a alocar (com "Sobras trazidas" embaixo) lado a lado, depois a rosca pequena (7.2rem) com as duas notas à direita, e a ação (Confirmar planejamento, Voltar para rascunho ou o aviso do mês atual) encostada à direita; os blocos quebram de linha quando não cabem, com espaço de 1.6rem por 3.6rem. A faixa abraça o conteúdo (nunca um card alto e vazio).
+
 ### Segmento e abas
 Grupo de opções com fundo `--color-card-inset` (ou `--color-card` nas abas da página), borda fina, canto `--radius-md`, padding 0.4rem. Opção ativa com fundo `--color-accent` e texto `--color-accent-text`. As abas do Gerenciar usam esse mesmo estilo.
 
@@ -167,6 +170,10 @@ Toda exclusão pede confirmação num modal do próprio sistema (componente `Con
 
 ### Tabela
 Cabeçalho em 1.25rem `--color-text-subtle`, linhas com divisória e padding 1.2rem por 1rem, valores à direita com tabular-nums. Campos editáveis dentro da tabela usam o campo de formulário compacto.
+
+**Campo compacto:** o mesmo campo de formulário com padding 0.8rem por 1.2rem (altura 3.9rem). No campo de valor, o prefixo "R$" fica a 1.2rem da borda e o texto começa em 3.4rem. Largura mínima de 12rem, que mostra até "R$ 100.000,00" sem cortar.
+
+**Coluna fixa:** em tabela larga que rola na horizontal, a primeira coluna (o nome, ex.: Categoria) fica parada (`position: sticky`), com fundo `--color-card`. Enquanto a tabela está rolada, a coluna ganha uma borda de 1px `--color-border` à direita; sem rolagem, não há borda.
 
 ### Estado vazio
 Quadrado de ícone 4.4rem em `--color-accent`, uma frase curta em `--color-text-muted` (máx. 36rem) e, quando houver, um link de atalho em `--color-chip-text`. Sem ilustrações.
